@@ -5,6 +5,7 @@ import up_symk
 import up_pypmt
 import unified_planning.engines.results as UPResults
 
+from unified_planning.plans import ActionInstance
 from unified_planning.plans.sequential_plan import SequentialPlan
 from unified_planning.model.metrics import Oversubscription
 from unified_planning.shortcuts import OneshotPlanner, Compiler, CompilationKind
@@ -120,6 +121,11 @@ class BehaviourSpaceSMT:
             self.compiled_task = compiler.compile(self.task)
 
         self.encoder = encoder_map['seq'](self.compiled_task.problem)
+        # The names of the objects each grounded action was instantiated with.
+        self.encoder.action_objects = {
+            action.name: {str(arg) for arg in self.compiled_task.map_back_action_instance(ActionInstance(action)).actual_parameters}
+            for action in self.compiled_task.problem.actions
+        }
 
         args = {
             'formula_length': n, 

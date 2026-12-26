@@ -25,14 +25,14 @@ class LandmarkPredicatesOrderingSMT(DimensionConstructorSMT):
                 self.formula.append(z3.And(expr) == (landmark_z3_var == z3.IntVal(idx+1, ctx=encoder.ctx)))
             self.formula.append(z3.And([z3.Not(predicate, ctx=encoder.ctx) for predicate in landmark_vars_list]) == (landmark_z3_var == z3.IntVal(-100, ctx=encoder.ctx)))
 
-        uf_gt = z3.Function(f'{self.name}PredicateOrderingFn', z3.IntSort(ctx=encoder.ctx), z3.IntSort(ctx=encoder.ctx), z3.BoolSort(ctx=encoder.ctx)) 
         for i, landmark_i in enumerate(_landmark_z3_vars):
-            for j, landmark_j in enumerate(_landmark_z3_vars[i+1:]):
-                self.formula.append((landmark_i >= landmark_j) == (uf_gt(landmark_i, landmark_j) == z3.BoolVal(True,  ctx=encoder.ctx)))
-                self.formula.append((landmark_i < landmark_j)  == (uf_gt(landmark_i, landmark_j) == z3.BoolVal(False, ctx=encoder.ctx)))
-                # now create a variable to hold this ordering.
+            for landmark_j in _landmark_z3_vars[i+1:]:
+                # Before, together or after: together is an ordering of its own, so
+                # these variables determine the rank of every landmark and are
+                # determined by them.
                 ordering_var = z3.Int(f'{self.name}-predicate-ordering-{str(landmark_i)}__after__{str(landmark_j)}'.replace('(','_').replace(')',''), ctx=encoder.ctx)
-                self.formula.append(ordering_var == uf_gt(landmark_i, landmark_j))
+                self.formula.append(ordering_var == z3.If(landmark_i < landmark_j, z3.IntVal(0, ctx=encoder.ctx),
+                                                    z3.If(landmark_i == landmark_j, z3.IntVal(1, ctx=encoder.ctx), z3.IntVal(2, ctx=encoder.ctx))))
                 self.landmark_predciates_vars.append(ordering_var)
 
     def expr(self, model):

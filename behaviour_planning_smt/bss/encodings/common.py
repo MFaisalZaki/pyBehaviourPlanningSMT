@@ -63,8 +63,8 @@ def disable_actions_at_t(self, t):
     return [z3.Not(z3.Or(self.get_actions_vars(t)), ctx=self.ctx)]
 
 def actions_that_uses_resource(self, resource_name):
-    # Get grounded actions that has the resource_name in it.
-    actions_names = list(filter(lambda action: resource_name in action, self.up_actions_to_z3.keys()))
+    # Get the grounded actions that take the object resource_name as an argument.
+    actions_names = [action for action in self.up_actions_to_z3 if resource_name in self.action_objects[action]]
     # For every action get all its vars across the time steps.
     actions_vars = [self.get_all_action_vars(action) for action in actions_names]
     # Flattern this list of lists.

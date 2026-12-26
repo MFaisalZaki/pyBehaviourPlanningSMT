@@ -7,7 +7,7 @@ import z3
 from hypothesis import given
 from hypothesis import strategies as st
 from oracle import text
-from strategies import cases
+from strategies import arbitrary, cases, errands
 
 from behaviour_planning_smt import BehaviourSpace
 from behaviour_planning_smt.task import SAT, UNSAT, Deadline, Program
@@ -45,7 +45,7 @@ def values(space, case, plan):
     return (tuple(ranks[order.index(label)] for label in space.task.labels), *rest)
 
 
-@given(cases())
+@given(st.one_of(cases(arbitrary()), cases(errands())))
 def test_the_models_are_the_plans_within_the_bound_with_their_behaviours(case):
     space = BehaviourSpace(case.problem, ['go', ('ru', case.resources)])
     found = models(space, program(space, case.bound))

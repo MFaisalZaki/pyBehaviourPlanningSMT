@@ -67,6 +67,14 @@ def arbitrary(draw):
             except UPConflictingEffectsException:
                 assume(False)
         problem.add_action(action)
+    if draw(st.booleans()):   # move(x, x) adds what it deletes
+        move = ups.InstantaneousAction('move', a=thing, b=thing)
+        p, done = fluents[0], fluents[3]
+        move.add_precondition(p(move.a))
+        move.add_effect(p(move.a), False)
+        move.add_effect(p(move.b), True)
+        move.add_effect(done, True)
+        problem.add_action(move)
     for _ in range(draw(st.integers(0, 2))):
         problem.set_initial_value(atom(objects), True)
     for _ in range(draw(st.integers(1, 3))):
@@ -120,8 +128,8 @@ def errands(draw):
 
 
 @st.composite
-def cases(draw):
-    problem = draw(st.one_of(arbitrary(), errands(), errands()))
+def cases(draw, family=None):
+    problem = draw(st.one_of(arbitrary(), errands(), errands()) if family is None else family)
     quality_bound = draw(st.sampled_from([1.0, 1.0, 1.5, 2.0]))
     truth = GroundTask(problem)
     goals = {(atom, wanted) for _, atom, wanted in truth.goals}
