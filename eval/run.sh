@@ -36,7 +36,7 @@ if [ -n "${UPLAB_DIR:-}" ]; then
     installed="$uplab"
 else
     uplab="$here/.uplab"
-    installed=32da2710d828e9dd1529b0260f949623dd1eeed1
+    installed=103a7e59b4f33711d46d0390417cfe7275e515b0
     checkout "$uplab" https://github.com/MFaisalZaki/uplab.git "$installed"
 fi
 if [ ! -x "$venv/bin/uplab" ] || [ "$(cat "$venv/.uplab-installed" 2>/dev/null)" != "$installed" ]; then
