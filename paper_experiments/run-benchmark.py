@@ -5,13 +5,11 @@ import json
 import time
 
 import unified_planning as up
-import subprocess
 import tempfile
 
 import renamer
 
 from itertools import chain
-from subprocess import SubprocessError
 from copy import deepcopy
 from unified_planning.io import PDDLReader, PDDLWriter
 from unified_planning.shortcuts import CompilationKind, Compiler
@@ -34,16 +32,6 @@ def arg_parser():
 
 # The behaviour is inferred by the BehaviourDiversityCounter package:
 # https://github.com/MFaisalZaki/BehaviourDiversityCounter
-#
-# Its dimensions do not use quite the same names as the SMT behaviour space, so
-# the dimension list is translated on its way to the counter and the copy handed
-# to the planner is left alone.
-COUNTER_DIMENSION_NAMES = {
-    # Here 'ru' encodes how many distinct resources a plan uses. The counter's
-    # 'ru' reports the set of used resources instead, and its 'rc' reports the
-    # per-resource usage counts, which is what we count behaviours by.
-    'ru': 'rc'
-}
 
 def counter_dimensions(dims):
     ret_dims = []
@@ -52,7 +40,7 @@ def counter_dimensions(dims):
         # We carry the same value under 'quality-bound', so pass both rather
         # than mutating the planner's copy of the dimension.
         if name == 'cb': addinfo = addinfo | {'q': addinfo['quality-bound']}
-        ret_dims.append([COUNTER_DIMENSION_NAMES.get(name, name), addinfo])
+        ret_dims.append([name, addinfo])
     return ret_dims
 
 def select_k_plans(task, k, dims, planlist):
@@ -71,53 +59,6 @@ def run_fbi(taskdetails, dims):
     bspace, selected_plans = select_k_plans(task, k, dims, plans)
     results = construct_results_file(taskdetails, task, selected_plans)
     return results | {'oversubscription-goals': {str(g): u for g, u in _goals.items()}}
-
-def run_fi(taskdetails, dims):
-    tmpdir = os.path.join(taskdetails['sandbox-dir'], 'tmp', taskdetails['filename'].replace('.json',''))
-    os.makedirs(tmpdir, exist_ok=True)
-    cmd  = [sys.executable]
-    cmd += ["-m"]
-    cmd += ["forbiditerative.plan"]
-    cmd += ["--planner"]
-    cmd += ["extended_unordered_topq"]
-    cmd += ["--domain"]
-    cmd += [taskdetails['domainfile']]
-    cmd += ["--problem"]
-    cmd += [taskdetails['problemfile']]
-    cmd += ["--number-of-plans"]
-    cmd += [str(taskdetails['k-plans'])]
-    cmd += ["--quality-bound"]
-    cmd += [str(taskdetails['q'])]
-    cmd += ["--symmetries"]
-    cmd += ["--use-local-folder"]
-    cmd += ["--clean-local-folder"]
-    cmd += ["--suppress-planners-output"]
-    cmd += ["--overall-time-limit"]
-    cmd += ["1800"]
-
-    fienv = os.environ.copy()
-    fienv['FI_PLANNER_RUNS'] = tmpdir
-    logs = []
-    try:
-        output = subprocess.check_output(cmd, env=fienv, cwd=tmpdir)
-    except SubprocessError as e:
-        logs.append(str(e))
-    finally:    
-        planlist = []
-        found_plans = os.path.join(tmpdir, 'found_plans', 'done')
-        if not os.path.exists(found_plans): return {}
-        for plan in os.listdir(found_plans):
-            with open(os.path.join(found_plans, plan), 'r') as f:
-                plan = f.read()
-                if not plan in planlist: planlist.append(plan)
-        _planlist_str_cpy = set(planlist[:])
-        task = PDDLReader().parse_problem(taskdetails['domainfile'], taskdetails['problemfile'])
-        planlist = list(map(lambda p: PDDLReader().parse_plan_string(task, p), list(set(planlist))))
-        # For FI we are testing the goal predicate ordering
-        bspace, selected_plans = select_k_plans(task, taskdetails['k-plans'], dims, planlist)
-        results = construct_results_file(taskdetails, task, selected_plans)
-        return results | {'logs': logs} | {'all-plans': list(_planlist_str_cpy)}
-
 
 def run_symk(taskdetails, dims):
     tmpdir = os.path.join(taskdetails['sandbox-dir'], 'tmp', taskdetails['filename'].replace('.json',''))
@@ -222,18 +163,13 @@ def solve(taskname, args):
             with open(taskdetails['resources'], 'w') as f:
                 f.write(resource_content)
 
-            if taskdetails['planning-type'] == 'numerical':
-                dims += [['fn', taskdetails['resources']]]
-            else:
-                dims += [['ru', taskdetails['resources']]]
+            dims += [['fn', taskdetails['resources']]]
 
     ret_details = {}
     start_time = time.time()
     match taskdetails['planner']:
         case 'fbi-smt-naive' | 'fbi-smt':
             ret_details = run_fbi(taskdetails, dims)
-        case 'fi-bc':
-            ret_details = run_fi(taskdetails, dims)
         case 'symk':
             ret_details = run_symk(taskdetails, dims)
         case _:

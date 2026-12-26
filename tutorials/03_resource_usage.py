@@ -27,10 +27,7 @@ resourcesfile = os.path.join(pddls_dir, 'resources.txt')
 # NAME is an object of the task, and a plan uses it when one of its actions
 # takes it as an argument. Resources that no action takes are dropped.
 # Unlike the 'fn' dimension, 'ru' only ever reads the
-# name: the three numbers are required by the parser but never used, which is
-# why the repository's own resource data under
-# paper_experiments/data/classical-domains-ru-info carries them in a different
-# order and still works.
+# name: the three numbers are required by the parser but never used.
 
 task = PDDLReader().parse_problem(domainfile, problemfile)
 

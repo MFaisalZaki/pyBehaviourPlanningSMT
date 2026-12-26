@@ -19,17 +19,14 @@
             "console": "integratedTerminal",
             "args": [
                 "--sandbox-dir",
-                // "${workspaceFolder}/sandbox-benchmark-classical/",
                 // "${workspaceFolder}/sandbox-benchmark-numerical/",
                 "${workspaceFolder}/sandbox-benchmark-oversubscription",
                 "--planning-tasks-dir",
                 "${workspaceFolder}/sandbox-benchmark/classical-domains",
                 // "${workspaceFolder}/sandbox-benchmark/numeric-domains",
-                "--resources-dir",
-                "${workspaceFolder}/paper_experiments/data/classical-domains-ru-info",
+                // "--resources-dir",
                 // "${workspaceFolder}/paper_experiments/data/functions-domains-info",
                 "--planning-type",
-                // "classical"
                 // "numerical"
                 "oversubscription",
                 "--use-conda"
@@ -46,15 +43,8 @@
             "console": "integratedTerminal",
             "args": [
                 "--taskfile",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/1.0-100-classical-2006-rovers-1-fbi-smt.json",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/2.0-5-classical-2006-rovers-1-fbi-smt-naive.json",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/2.0-5-classical-2006-rovers-1-fi-bc.json",
                 "${workspaceFolder}/sandbox-benchmark-numerical/tasksdir/2.0-5-numerical-None-zenotravel-20-fbi-smt.json",
                 // "${workspaceFolder}/sandbox-benchmark-numerical/tasksdir/2.0-5-numerical-None-tpp-metric-1-fbi-smt.json",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/1.0-5-2006-rovers-1-fbi-smt.json",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/2.0-5-classical-2006-rovers-3-fi-bc.json",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/2.0-5-classical-2006-rovers-3-fbi-smt-naive.json",
-                // "${workspaceFolder}/sandbox-benchmark-classical/tasksdir/2.0-5-classical-2006-rovers-3-fbi-smt.json",
                 // "${workspaceFolder}/sandbox-benchmark-numerical/tasksdir/1.0-5-numerical-None-rover-linear-1-fbi-smt.json",
 
                 // "${workspaceFolder}/sandbox-benchmark-oversubscription/tasksdir/0.25-5-oversubscription-2000-schedule-5-symk.json",
@@ -73,7 +63,6 @@
             "args": [
                 "--sandbox-dir",
                 "${workspaceFolder}/sandbox-benchmark-numerical",
-                // "${workspaceFolder}/sandbox-benchmark-classical",
                 // "${workspaceFolder}/sandbox-benchmark-oversubscription",
                 "--outputdir",
                 // "${workspaceFolder}/sandbox-benchmark-oversubscription/results-analysis"

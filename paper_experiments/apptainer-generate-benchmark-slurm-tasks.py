@@ -1091,7 +1091,6 @@ classical_instances = [
 timelimit_map = {
     'fbi-smt' : '00:32:00',
     'fbi-smt-naive' : '00:32:00',
-    'fi-bc': '00:45:00',
     'symk': '00:45:00',
 }   
 
@@ -1209,7 +1208,7 @@ def arg_parser():
     parser.add_argument('--sandbox-dir', type=str, required=True, help='Path to the sandbox directory.')
     parser.add_argument('--planning-tasks-dir', type=str, required=True, help='Directory containing planning tasks.')
     parser.add_argument('--resources-dir', type=str, required=False, default='', help='Directory containing resource files for tasks.')
-    parser.add_argument('--planning-type', type=str, required=False, default='classical', help='Type of planning tasks to consider (classical/oversubscription/numerical).')
+    parser.add_argument('--planning-type', type=str, required=True, choices=['oversubscription', 'numerical'], help='Type of planning tasks to consider. Classical tasks are evaluated in eval/.')
     return parser
 
 def wrap_tasks_in_slurm_scripts(sandbox, tasks, slurmdumpdir, timelimit='00:30:00', memorylimit='16G'):
@@ -1248,10 +1247,6 @@ def generate_tasks(planning_tasks_dir, resources_dir, sandboxdir, planning_type)
     planners = []
     selected_instances = set()
     match planning_type:
-        case 'classical':
-            q_list   = [1.0, 2.0]
-            planners = ['fbi-smt', 'fbi-smt-naive', 'fi-bc']
-            selected_instances = set(classical_instances)
         case 'oversubscription':
             q_list = [0.25, 0.5, 0.75, 1.0]
             planners = ['fbi-smt', 'fbi-smt-naive', 'symk']

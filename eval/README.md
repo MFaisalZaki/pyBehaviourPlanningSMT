@@ -41,3 +41,6 @@ its variants from `experiment.yaml`; the comparison is then over more instances.
 Every plan set is scored after the runs by Behaviour Spaces, one scorer for every
 variant. It differs from the planners in one case: goals achieved by one action
 are tied for the planners, while the scorer lists them in a fixed order.
+
+Numerical and oversubscription tasks are not part of this evaluation; their scripts
+are in `paper_experiments/`.
