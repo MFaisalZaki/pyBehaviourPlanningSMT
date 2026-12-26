@@ -10,65 +10,6 @@
             "request": "launch",
             "program": "${workspaceFolder}/tutorials/01_getting_started.py",
             "console": "integratedTerminal"
-        },
-        {
-            "name": "generate-benchmark-slurm-tasks",
-            "type": "debugpy",
-            "request": "launch",
-            "program": "${workspaceFolder}/paper_experiments/generate-benchmark-slurm-tasks.py",
-            "console": "integratedTerminal",
-            "args": [
-                "--sandbox-dir",
-                // "${workspaceFolder}/sandbox-benchmark-numerical/",
-                "${workspaceFolder}/sandbox-benchmark-oversubscription",
-                "--planning-tasks-dir",
-                "${workspaceFolder}/sandbox-benchmark/classical-domains",
-                // "${workspaceFolder}/sandbox-benchmark/numeric-domains",
-                // "--resources-dir",
-                // "${workspaceFolder}/paper_experiments/data/functions-domains-info",
-                "--planning-type",
-                // "numerical"
-                "oversubscription",
-                "--use-conda"
-                
-
-            ],
-            "justMyCode": false
-        },
-        {
-            "name": "run-benchmark.py",
-            "type": "debugpy",
-            "request": "launch",
-            "program": "${workspaceFolder}/paper_experiments/run-benchmark.py",
-            "console": "integratedTerminal",
-            "args": [
-                "--taskfile",
-                "${workspaceFolder}/sandbox-benchmark-numerical/tasksdir/2.0-5-numerical-None-zenotravel-20-fbi-smt.json",
-                // "${workspaceFolder}/sandbox-benchmark-numerical/tasksdir/2.0-5-numerical-None-tpp-metric-1-fbi-smt.json",
-                // "${workspaceFolder}/sandbox-benchmark-numerical/tasksdir/1.0-5-numerical-None-rover-linear-1-fbi-smt.json",
-
-                // "${workspaceFolder}/sandbox-benchmark-oversubscription/tasksdir/0.25-5-oversubscription-2000-schedule-5-symk.json",
-                // "${workspaceFolder}/sandbox-benchmark-oversubscription/tasksdir/0.25-5-oversubscription-2006-rovers-1-fbi-smt.json",
-                "--outputdir",
-                "${workspaceFolder}/sandbox-benchmark-dev/resultsdir-2"
-            ],
-            "justMyCode": false
-        },
-        {
-            "name": "analyse-results",
-            "type": "debugpy",
-            "request": "launch",
-            "program": "${workspaceFolder}/paper_experiments/analyser.py",
-            "console": "integratedTerminal",
-            "args": [
-                "--sandbox-dir",
-                "${workspaceFolder}/sandbox-benchmark-numerical",
-                // "${workspaceFolder}/sandbox-benchmark-oversubscription",
-                "--outputdir",
-                // "${workspaceFolder}/sandbox-benchmark-oversubscription/results-analysis"
-                "${workspaceFolder}/sandbox-benchmark-numerical/results-analysis"
-            ],
-            "justMyCode": false
         }
     ]
 }
