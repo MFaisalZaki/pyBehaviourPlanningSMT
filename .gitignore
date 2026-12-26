@@ -203,7 +203,6 @@ ibm-diversescore/
 *.error
 
 # the evaluation: checkouts, environments and results
-eval/.asp
 eval/.uplab
 eval/.venv/
 eval/experiments/

@@ -1,14 +1,10 @@
-# Evaluation of the SMT behaviour planners against the ASP behaviour planners and
-# Forbid Iterative, run with up-lab (https://github.com/MFaisalZaki/uplab):
+# Evaluation of the SMT behaviour planners on classical tasks, run with up-lab
+# (https://github.com/MFaisalZaki/uplab):
 #
 #   eval/run.sh --smoke                 # check the pipeline on a few small tasks
 #   eval/run.sh --partition <name>      # the whole evaluation, prepared for Slurm
 #
-# The tasks, requests, limits, stages and the variants of the other planners are
-# those of pyBehaviourPlanningASP's eval/experiment.yaml, whose checkout run.sh
-# puts in .asp. All planners are in one experiment because the diversity reports
-# compare the instances that every variant solved. Results go to
-# eval/experiments/<name>.
+# Results go to eval/experiments/<name>.
 name: bplan-smt
 
 benchmarks:
@@ -18,7 +14,7 @@ benchmarks:
     subdir: classical
     # The tasks are those listed in that file. eval/run.sh --include takes
     # tasks from the whole collection instead; the `exclude` below applies to both.
-    manifest: .asp/eval/instances.yaml
+    manifest: instances.yaml
     exclude:
       - "*adl*/*"                 # the ADL formulations; their STRIPS ones are kept
       # Unified Planning's PDDL reader cannot parse these domains:
@@ -48,28 +44,16 @@ planners:
   - name: bplan-smt
     source: ["-e", ".."]          # this checkout, editable: runs use the working tree
     python: "3.13"                # up-lab's worker needs 3.13 or later
-  - name: bplan-asp
-    source: ["-e", "./.asp"]
-    python: "3.13"
-  # Forbid Iterative, then a selection with Behaviour Spaces (.asp/eval/fi). Both are
-  # pinned to a commit; up_fi compiles FI when it is installed, which needs git,
-  # make and a C++ compiler and takes a few minutes.
-  - name: fi
-    python: "3.13"
-    source:
-      - "-e"
-      - "./.asp"                  # the resources of a domain, as the ASP planners read them
-      - "-e"
-      - "./.asp/eval/fi"
-      - "up_fi @ git+https://github.com/MFaisalZaki/up-fi.git@359faf1b9de6bd40f7125504201ce50a631f9d44"
-      - "behaviour-spaces @ git+https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning.git@d26f90ad6ab61d3f16d0075a2e4e75544aced3b2"
 
 variants:
-  # The SMT planners, with the parameters of the ASP planners below.
+  # No diversity model: the planner only forbids the plans it has found
+  # (the top-k version).
   - name: bp-smt-topk
     planner: bplan-smt
     engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
     params: {features: []}
+  # B-Coverage and B-MaxSum over the behaviour space of go and, where the
+  # domain has resources, ru.
   - name: bp-smt-coverage
     planner: bplan-smt
     engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
@@ -78,34 +62,6 @@ variants:
     planner: bplan-smt
     engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
     params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}"}
-  # No diversity model: the planner only forbids the plans it has found
-  # (the top-k version).
-  - name: bp-asp-topk
-    planner: bplan-asp
-    engine: "behaviour_planning_asp.up_engine:BehaviourPlannerASP"
-    params: {features: []}
-  # B-Coverage and B-MaxSum over the behaviour space of go and, where the
-  # domain has resources, ru.
-  - name: bp-asp-coverage
-    planner: bplan-asp
-    engine: "behaviour_planning_asp.up_engine:BehaviourPlannerASP"
-    params: {indicator: B-Coverage, features: [go, ru], resources: "${task.resources}"}
-  - name: bp-asp-maxsum
-    planner: bplan-asp
-    engine: "behaviour_planning_asp.up_engine:BehaviourPlannerASP"
-    params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}"}
-  # Forbid Iterative: FI's top-k planner finds the pool_factor * k shortest plans
-  # within the bound, and Behaviour Spaces selects k of them for the same two
-  # indicators, under the same diversity model. FI may take pool_time of the
-  # time limit.
-  - name: fi-coverage
-    planner: fi
-    engine: "fi_behaviour_selection:FIBehaviourSelection"
-    params: {indicator: B-Coverage, features: [go, ru], resources: "${task.resources}", pool_factor: 10, pool_time: 0.5}
-  - name: fi-maxsum
-    planner: fi
-    engine: "fi_behaviour_selection:FIBehaviourSelection"
-    params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}", pool_factor: 10, pool_time: 0.5}
 
 # Every variant is asked for k plans whose length is at most quality_bound
 # times that of a shortest plan. The bound is 1.0 throughout: shortest plans only.

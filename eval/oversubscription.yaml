@@ -10,7 +10,7 @@ benchmarks:
     source: https://github.com/AI-Planning/classical-domains
     rev: 4bd0b42d89ea02bd38af6f93cf20a0ab0cbda9d9
     subdir: classical
-    manifest: .asp/eval/instances.yaml
+    manifest: instances.yaml
     oversubscription: {first: 2, step: 2}
 
 planners:

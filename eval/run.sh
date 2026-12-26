@@ -6,10 +6,8 @@
 #                                          Slurm; prints the command that submits
 #   eval/run.sh --help                     every option
 #
-# Two repositories are checked out at the commits below: up-lab, which is
-# installed into eval/.venv, and pyBehaviourPlanningASP (eval/.asp), which has the
-# instances, the ASP planner, the Forbid Iterative engine and the evaluation's
-# script. UPLAB_DIR and ASP_DIR name checkouts of your own to use instead.
+# up-lab is checked out at the commit below (eval/.uplab) and installed into
+# eval/.venv. UPLAB_DIR names a checkout of your own to use instead.
 # up-lab needs Python 3.13 or newer.
 set -euo pipefail
 
@@ -24,12 +22,6 @@ checkout() {
         git -C "$1" checkout --quiet "$3"
     fi
 }
-
-if [ -n "${ASP_DIR:-}" ]; then
-    ln -sfn "$(cd "$ASP_DIR" && pwd)" "$here/.asp"
-elif [ ! -L "$here/.asp" ]; then
-    checkout "$here/.asp" https://github.com/MFaisalZaki/pyBehaviourPlanningASP.git 558333996a9b8373ae89ac0c1955047d4d904cc4
-fi
 
 if [ -n "${UPLAB_DIR:-}" ]; then
     uplab="$UPLAB_DIR"

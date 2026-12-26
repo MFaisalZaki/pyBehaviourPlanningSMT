@@ -28,7 +28,7 @@ for p in result.plans:
 
 Plans have at most `floor(shortest length * quality_bound)` actions; cost is unit. When there are fewer behaviours than `k`, every further round adds one plan per behaviour. `status` is `complete`, `exhausted` (fewer than `k` plans exist within the bound), `unsolvable` or `timeout`, which still returns the plans found. `ru` also takes the path of a resources file.
 
-These are the planners of [pyBehaviourPlanningASP](https://github.com/MFaisalZaki/pyBehaviourPlanningASP), with the same features and dissimilarities, for z3. To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`, and has the numerical and oversubscription experiments of `ForbiddenBehaviorSMTPlanner`, through `ForbiddenBehaviourPlannerSMT`.
+To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`, and has the numerical and oversubscription experiments of `ForbiddenBehaviorSMTPlanner`, through `ForbiddenBehaviourPlannerSMT`.
 
 Numeric and oversubscription tasks, and the dimensions `cb`, `uv` and `fn`, are for `ForbiddenBehaviorSMTPlanner`, which the rest of this page describes.
 
@@ -126,7 +126,7 @@ planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=20, horizon_pla
 pip install '.[test]'
 pytest -n auto                                # HYPOTHESIS_PROFILE=thorough for ten times the examples
 ```
-The tests are properties, checked with [Hypothesis](https://hypothesis.readthedocs.io) on random tasks against every plan there is, found by brute force. With `behaviour_planning_asp` or `up_lab_worker` installed they also compare with the ASP planners and test the engine.
+The tests are properties, checked with [Hypothesis](https://hypothesis.readthedocs.io) on random tasks against every plan there is, found by brute force. With `up_lab_worker` installed they also test the engines.
 
 # Citation
 ```
