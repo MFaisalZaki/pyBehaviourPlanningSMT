@@ -1,9 +1,11 @@
-# Evaluation of the SMT behaviour planners on classical tasks, run with up-lab
-# (https://github.com/MFaisalZaki/uplab):
+# Evaluation of the SMT behaviour planners against Forbid Iterative on classical
+# tasks, run with up-lab (https://github.com/MFaisalZaki/uplab):
 #
 #   eval/run.sh --smoke                 # check the pipeline on a few small tasks
 #   eval/run.sh --partition <name>      # the whole evaluation, prepared for Slurm
 #
+# All planners are in one experiment because the diversity reports compare the
+# instances that every variant solved. `--without fi` leaves Forbid Iterative out.
 # Results go to eval/experiments/<name>.
 name: bplan-smt
 
@@ -44,6 +46,16 @@ planners:
   - name: bplan-smt
     source: ["-e", ".."]          # this checkout, editable: runs use the working tree
     python: "3.13"                # up-lab's worker needs 3.13 or later
+  # Forbid Iterative, then a selection with Behaviour Spaces (eval/fi). Both are
+  # pinned to a commit; up_fi compiles FI when it is installed, which needs git,
+  # make and a C++ compiler and takes a few minutes.
+  - name: fi
+    python: "3.13"
+    source:
+      - "-e"
+      - "./fi"
+      - "up_fi @ git+https://github.com/MFaisalZaki/up-fi.git@359faf1b9de6bd40f7125504201ce50a631f9d44"
+      - "behaviour-spaces @ git+https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning.git@d26f90ad6ab61d3f16d0075a2e4e75544aced3b2"
 
 variants:
   # No diversity model: the planner only forbids the plans it has found
@@ -62,6 +74,18 @@ variants:
     planner: bplan-smt
     engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
     params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}"}
+  # Forbid Iterative: FI's top-k planner finds the pool_factor * k shortest plans
+  # within the bound, and Behaviour Spaces selects k of them for the same two
+  # indicators, under the same diversity model. FI may take pool_time of the
+  # time limit.
+  - name: fi-coverage
+    planner: fi
+    engine: "fi_behaviour_selection:FIBehaviourSelection"
+    params: {indicator: B-Coverage, features: [go, ru], resources: "${task.resources}", pool_factor: 10, pool_time: 0.5}
+  - name: fi-maxsum
+    planner: fi
+    engine: "fi_behaviour_selection:FIBehaviourSelection"
+    params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}", pool_factor: 10, pool_time: 0.5}
 
 # Every variant is asked for k plans whose length is at most quality_bound
 # times that of a shortest plan. The bound is 1.0 throughout: shortest plans only.

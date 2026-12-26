@@ -61,6 +61,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument('--include', action='append', default=[], metavar='PATTERN',
                         help="run the tasks matching this fnmatch pattern on '<domain>/<problem>', "
                              "e.g. 'rovers/*', instead of those of instances.yaml; repeatable")
+    parser.add_argument('--without', action='append', default=[], metavar='PLANNER',
+                        help='leave out this planner of the experiment file and its variants, e.g. fi; repeatable')
     parser.add_argument('--max-per-domain', type=int, default=None, help='at most this many tasks per domain')
     return parser.parse_args(argv)
 
@@ -68,6 +70,10 @@ def parse_args(argv=None) -> argparse.Namespace:
 def configure(args: argparse.Namespace):
     """The experiment of experiment.yaml with the command line's changes."""
     config = load_config(args.experiment)
+    if unknown := set(args.without) - {planner.name for planner in config.planners}:
+        raise SystemExit(f'--without: no planner {sorted(unknown)} in {args.experiment}')
+    config.planners = [planner for planner in config.planners if planner.name not in args.without]
+    config.variants = [variant for variant in config.variants if variant.planner not in args.without]
     if args.smoke:
         config.name += '-smoke'
         config.limits.time = SMOKE_TIME
@@ -174,8 +180,9 @@ def main(argv=None) -> None:
     experiment.resolve()
     print(f'{len(experiment.build())} runs')
     uplab = HERE / '.venv' / 'bin' / 'uplab'
+    without = ''.join(f' --without {name}' for name in args.without)
     after = (f'  {uplab} status {experiment.exp_dir}\n'
-             f'  {HERE / "run.sh"} --experiment {args.experiment.resolve()} --report --dir {experiment.exp_dir}')
+             f'  {HERE / "run.sh"} --experiment {args.experiment.resolve()}{without} --report --dir {experiment.exp_dir}')
     if config.executor.kind != 'local' and not args.submit:
         print(f'Nothing was submitted. To submit the runs, start up-lab\'s controller job:\n'
               f'  {uplab} run {experiment.exp_dir}\n'

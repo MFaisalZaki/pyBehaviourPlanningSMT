@@ -1,0 +1,21 @@
+# The Forbid Iterative baseline of the evaluation: an engine up-lab runs, which
+# plans with FI and selects with Behaviour Spaces. eval/experiment.yaml installs
+# it together with the pinned up_fi and behaviour-spaces, neither of which is on PyPI.
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fi-behaviour-selection"
+version = "0.1.0"
+description = "Forbid Iterative with Behaviour Spaces selection, as a Unified Planning engine for up-lab"
+requires-python = ">=3.13"
+dependencies = [
+    "unified-planning>=1.1.0",
+    "up_fi",
+    "behaviour-spaces",
+    "up-lab-worker",
+]
+
+[tool.setuptools]
+py-modules = ["fi_behaviour_selection"]

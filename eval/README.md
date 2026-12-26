@@ -1,6 +1,7 @@
 # Evaluation
 
-The SMT planners on the 1076 classical instances of `instances.yaml`, run with
+The SMT planners against Forbid Iterative on the 1076 classical instances of
+`instances.yaml`, run with
 [up-lab](https://github.com/MFaisalZaki/uplab): k = 5, 10, 100 and 1000 plans at
 quality bound 1.0, 30 minutes and 16 GB per run. Every run is planned, its plans are
 validated, and Behaviour Spaces scores their diversity.
@@ -11,14 +12,15 @@ eval/run.sh --partition compute      # the whole evaluation, prepared for Slurm
 eval/.venv/bin/uplab run eval/experiments/bplan-smt        # submit it
 eval/.venv/bin/uplab status eval/experiments/bplan-smt     # follow it
 eval/run.sh --report                 # when it has ended: the reports
+eval/run.sh --partition compute --without fi                  # without Forbid Iterative
 eval/run.sh --local --include 'rovers/*' --max-per-domain 5   # a part of it, here
 ```
 
 `run.sh` checks up-lab out at a pinned commit (`.uplab`) and installs it (`.venv`).
 Every repository it downloads is public.
 
-It needs Python 3.13, `git` and a C++ compiler: pyPMT requires numpy 1.26, which has
-no wheel for Python 3.13 and is compiled. The first call therefore takes several
+It needs Python 3.13, `git`, `make` and a C++ compiler: Forbid Iterative is compiled,
+and so is numpy 1.26, which pyPMT requires and which has no wheel for Python 3.13. The first call therefore takes several
 minutes.
 
 ## What is run
@@ -28,8 +30,18 @@ minutes.
 | `bp-smt-topk` | k distinct plans, without a diversity model |
 | `bp-smt-coverage` | B-Coverage over `go` and, in domains with resources, `ru` |
 | `bp-smt-maxsum` | B-MaxSum over the same |
+| `fi-coverage`, `fi-maxsum` | Forbid Iterative, then a selection for the same indicator (`fi/`) |
 
-Three variants, four requests and 1076 tasks are 12,912 runs. Behaviour Spaces is the
+Five variants, four requests and 1076 tasks are 21,520 runs; 12,912 without Forbid
+Iterative. A planner left out can be added later: prepare and submit again without
+`--without`, and only the runs that have no result are run.
+
+[Forbid Iterative](https://github.com/IBM/forbiditerative), through
+[up-fi](https://github.com/MFaisalZaki/up-fi), does not plan for a diversity model. Its
+top-k planner finds the `pool_factor * k` shortest plans within the bound, in at most
+`pool_time` of the time limit, and Behaviour Spaces selects k of them.
+
+Behaviour Spaces is the
 one scorer for every variant. It differs from the planners in one case: goals achieved
 by one action are tied for the planners, while the scorer lists them in a fixed order.
 
