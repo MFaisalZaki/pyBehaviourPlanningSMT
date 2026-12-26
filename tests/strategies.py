@@ -10,6 +10,7 @@ import unified_planning.shortcuts as ups
 from hypothesis import assume
 from hypothesis import strategies as st
 from unified_planning.exceptions import UPConflictingEffectsException
+from unified_planning.model.metrics import Oversubscription
 
 from oracle import GroundTask
 
@@ -154,3 +155,13 @@ def cases(draw, family=None):
     robots = [o.name for o in problem.all_objects if o.type.name == 'robot']
     resources = draw(st.lists(st.sampled_from(robots), min_size=1, unique=True))
     return Case(problem, resources, quality_bound, truth, shortest, bound, plans)
+
+
+def soften(case, utilities):
+    """The task with a utility for each goal, in the oracle's order, instead of goals."""
+    problem = case.problem.clone()
+    goals = sorted(problem.goals, key=str)
+    assert [str(goal) for goal in goals] == [name for name, _, _ in case.truth.goals]
+    problem.clear_goals()
+    problem.add_quality_metric(Oversubscription(dict(zip(goals, utilities))))
+    return problem

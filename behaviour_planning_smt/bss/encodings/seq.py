@@ -112,19 +112,24 @@ def encode_n(self, **kwargs):
     if horizon_planning:
         self.horizon_var = z3.IntVal(len(self)-1, ctx=self.ctx)
     else:
-        # update the goal_states for oversubscription planning.
-        _fn = z3.Or if self.task_is_oversubscription_planning else z3.And
-        self.goal_states = list(map(lambda x: _fn(x.children()), self.goal_states))
+        if self.task_is_oversubscription_planning:
+            # No state has to be reached and a plan may go on after a goal, so it
+            # ends with its last action. It has at least one.
+            steps_with_an_action = [(z3.Or(self.get_actions_vars(t)), 1) for t in range(0, len(self)-1)]
+            self.assertions.extend(z3.PbEq(steps_with_an_action, idx) == (self.horizon_var == z3.IntVal(idx, ctx=self.ctx))
+                                   for idx in range(1, len(self)))
+            return self.assertions
+
+        self.goal_states = list(map(lambda x: z3.And(x.children()), self.goal_states))
         if len(self.goal_states) > 0:
             # encode possible goal states.
             self.assertions.append(z3.Or(self.goal_states))
 
         # locate the first goal state step.
-        offset = 0 if self.task_is_oversubscription_planning else 1
         for idx, goal_state in enumerate(self.goal_states):
             # if len(goal_state.children()) == 0: continue # skip empty goal states.
             pre_goal_states = [goal_state] if idx == 0 else [goal_state, z3.Not(z3.Or(self.goal_states[:idx]), ctx=self.ctx)]
-            self.assertions.append(z3.And(pre_goal_states) == (self.horizon_var == z3.IntVal(idx+offset, ctx=self.ctx)))
+            self.assertions.append(z3.And(pre_goal_states) == (self.horizon_var == z3.IntVal(idx+1, ctx=self.ctx)))
 
     # we need to check this, since in the case of appending plans, 
     # we could get plans that undo goal states to add more actions.
@@ -151,6 +156,9 @@ def extract_plan(self, model, horizon):
                 plan.actions.append(ActionInstance(action))
                 selected_actions_vars.append(self.up_actions_to_z3[action.name][t])
                 break
+    if self.task_is_oversubscription_planning:
+        # a plan may be the start of a longer one: forbidding it leaves that one
+        selected_actions_vars.append(self.horizon_var == z3.IntVal(horizon, ctx=self.ctx))
     setattr(plan, 'task', self.task)
     setattr(plan, 'z3_actions_vars', selected_actions_vars)
     setattr(plan, 'isvalid', None)

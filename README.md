@@ -28,7 +28,7 @@ for p in result.plans:
 
 Plans have at most `floor(shortest length * quality_bound)` actions; cost is unit. When there are fewer behaviours than `k`, every further round adds one plan per behaviour. `status` is `complete`, `exhausted` (fewer than `k` plans exist within the bound), `unsolvable` or `timeout`, which still returns the plans found. `ru` also takes the path of a resources file.
 
-These are the planners of [pyBehaviourPlanningASP](https://github.com/MFaisalZaki/pyBehaviourPlanningASP), with the same features and dissimilarities, for z3. To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`.
+These are the planners of [pyBehaviourPlanningASP](https://github.com/MFaisalZaki/pyBehaviourPlanningASP), with the same features and dissimilarities, for z3. To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`, and has the numerical and oversubscription experiments of `ForbiddenBehaviorSMTPlanner`, through `ForbiddenBehaviourPlannerSMT`.
 
 Numeric and oversubscription tasks, and the dimensions `cb`, `uv` and `fn`, are for `ForbiddenBehaviorSMTPlanner`, which the rest of this page describes.
 
@@ -79,13 +79,13 @@ Each dimension is a `[name, additional-info]` pair. The supported names are:
 | `cb` | Makespan-optimal cost bound | `{"quality-bound": <float>}` |
 | `ru` | Resource usage count | path to a resources file |
 | `uv` | Utility value | `{}`, requires an oversubscription task |
-| `fn` | Numeric function values | path to a functions file |
+| `fn` | Numeric function values | path to a functions file, or a list of its lines |
 
 The list is open. A dimension is a `DimensionConstructorSMT` subclass implementing `__encode__` and `expr`, registered by assigning it into `behaviour_planning_smt.bss.behaviour_space.features_map` under a short name of your choice; the library itself needs no edit. [tutorials/06_custom_dimension.py](tutorials/06_custom_dimension.py) walks through one.
 
 The `cb` dimension is special: its `quality-bound` also scales the encoded formula length, which is `optimal-plan-length * quality-bound`. When `cb` is not among the dimensions, the quality bound defaults to `1.0`, i.e. optimal plans only.
 
-On an oversubscription task `cb` inverts: rather than requiring plans to be at least optimal length, it caps them at `quality-bound * optimal-plan-length`, which becomes the budget a plan may spend collecting utility.
+On an oversubscription task `cb` inverts: rather than requiring plans to be at least optimal length, it caps them at `quality-bound * optimal-plan-length`, which becomes the budget a plan may spend collecting utility. The length is that of a shortest plan for all goals. A plan ends with at least one goal holding, and may go on after it reaches one.
 
 The `uv` dimension requires the task to define an oversubscription quality metric with a utility value per goal, otherwise the planner raises an assertion error. [tutorials/04_oversubscription_utility.py](tutorials/04_oversubscription_utility.py) shows how to attach one to a classical task.
 
@@ -103,7 +103,7 @@ The `fn` dimension reads a functions file, which uses the `:function` keyword an
 (:function energy_rover0 0 100 5)
 (:function recharges 0 100 2)
 ```
-`MINVALUE`, `MAXVALUE` and `STEPSIZE` slice the fluent's range into boxes, and the box a plan ends in becomes its behaviour along that dimension. A working example ships in [tutorials/pddls/numeric-rovers/](tutorials/pddls/numeric-rovers/).
+`MINVALUE`, `MAXVALUE` and `STEPSIZE` slice the fluent's range into boxes, and the box a plan ends in becomes its behaviour along that dimension. A value outside the range counts as in the first or the last box. A working example ships in [tutorials/pddls/numeric-rovers/](tutorials/pddls/numeric-rovers/).
 
 Both parsers accept only these entries; neither file format supports comments.
 

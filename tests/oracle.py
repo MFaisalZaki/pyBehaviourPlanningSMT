@@ -74,6 +74,22 @@ class GroundTask:
                 raise OverflowError
         return found
 
+    def soft_plans(self, bound: int):
+        """Every sequence of 1 to `bound` applicable actions, as ``(actions, states)``,
+        after which some goal holds: the plans of the task with soft goals."""
+        found, frontier = [], [((), (self.initial,))]
+        for _ in range(bound):
+            frontier = [((*steps, action), (*states, state)) for steps, states in frontier
+                        for action in self.actions if (state := self._apply(states[-1], action)) is not None]
+            if len(frontier) > 2000:
+                raise OverflowError
+            found += [plan for plan in frontier if self.achieved(plan)]
+        return found
+
+    def achieved(self, plan) -> list[int]:
+        """The numbers of the goals that hold at the end of the plan."""
+        return [i for i, (_, atom, wanted) in enumerate(self.goals) if (atom in plan[1][-1]) == wanted]
+
     def shortest(self, limit: int) -> int | None:
         """The length of a shortest plan, by breadth-first search over states."""
         layer, seen = {self.initial}, {self.initial}

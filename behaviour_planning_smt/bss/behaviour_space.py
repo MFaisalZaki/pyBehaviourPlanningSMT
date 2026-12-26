@@ -8,6 +8,7 @@ import unified_planning.engines.results as UPResults
 from unified_planning.plans import ActionInstance
 from unified_planning.plans.sequential_plan import SequentialPlan
 from unified_planning.model.metrics import Oversubscription
+from unified_planning.engines.compilers.grounder import GrounderHelper
 from unified_planning.shortcuts import OneshotPlanner, Compiler, CompilationKind
 
 from pypmt.compilers.delete_then_set_remover import DeleteThenSetRemover
@@ -39,14 +40,94 @@ features_map = {
     'fn': FunctionsSMT
 }
 
+# Unified Planning 1.3.0 raises a ValueError on an action with two static
+# preconditions that rule out the same object. One condition at a time does not.
+_purge_items_list = GrounderHelper._purge_items_list
+
+def _purge_by_one_condition_at_a_time(self, items_list, params, conds):
+    for cond in conds:
+        items_list = _purge_items_list(self, items_list, params, [cond])
+    return items_list
+
+GrounderHelper._purge_items_list = _purge_by_one_condition_at_a_time
+
+def all_goals_plan_length(task):
+    """!
+    The length of a shortest plan that reaches every goal of an oversubscription
+    task, or None if there is none. That plan has the most utility there is, so it
+    is what oversubscription[symk] looks for first, after it has listed every
+    subset of the goals.
+    """
+    metric = next(m for m in task.quality_metrics if isinstance(m, Oversubscription))
+    if any(utility < 0 for utility in metric.goals.values()): return None
+    hard = task.clone()
+    hard.clear_quality_metrics()
+    for goal in metric.goals: hard.add_goal(goal)
+    with OneshotPlanner(name='symk-opt', params={"symk_search_time_limit": "900s"}) as planner:
+        result = planner.solve(hard)
+    return len(result.plan.actions) if result.status in UPResults.POSITIVE_OUTCOMES else None
+
+def _without_delete_then_set(task):
+    compiler = DeleteThenSetRemover()
+    compiler.skip_checks = True
+    return compiler.compile(task)
+
+def plan_length(root_task, usepypmt=None):
+    """!
+    The length of a first plan for the task, or None if none is found.
+    """
+    task = _without_delete_then_set(root_task).problem
+    # This is required by pypmt to deal with numeric planning.
+    initialize_fluents(task)
+    # This should solve the planning task using up.
+    # if the planning task is oversubscription planning, then we need to remove the oversubscription metric.
+    # to make sure that the planner solves get the formula len.
+    is_numeric_checker  = [task.kind.has_fluents_in_numeric_assignments()]
+    is_numeric_checker += [task.kind.has_numeric_fluents()]
+    is_numeric_checker += [task.kind.has_numbers()]
+    is_numeric_checker += [task.kind.has_simple_numeric_planning()]
+
+    is_oversubscription = task.kind.has_oversubscription() or task.kind.has_oversubscription_kind()
+
+    plannername   = None
+    plannerparams = {}
+    if any(is_numeric_checker) or is_oversubscription or usepypmt:
+        plannername    = 'oversubscription[symk]' if is_oversubscription else 'SMTPlanner'
+        if is_oversubscription:
+            plannerparams |= {"symk_search_time_limit": "900s"}
+        else:
+            compilation_list  = []
+            compilation_list += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
+            compilation_list += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
+            compilation_list += [["up_grounder", CompilationKind.GROUNDING]]
+            plannerparams |= {
+                "encoder": "EncoderForall", 
+                "ub": 1000,
+                "search-strategy": "SMTSearch", 
+                "configuration": "forall", 
+                "run-validation": False,
+                "compilationlist": list(map(lambda e: (e[0], str(e[1]).replace('CompilationKind.', '')), compilation_list))
+            }
+    else: 
+        plannername    = 'symk'
+        plannerparams |= {"symk_search_time_limit": "900s"}
+
+    if is_oversubscription:
+        length = all_goals_plan_length(task)
+        if length is not None: return length
+
+    seedplan = None
+    with OneshotPlanner(name=plannername, params=plannerparams) as planner:
+        result   = planner.solve(task)
+        seedplan = result.plan if result.status in UPResults.POSITIVE_OUTCOMES else None
+    return None if seedplan is None else len(seedplan.actions)
+
 class BehaviourSpaceSMT:
     def __init__(self, t, f, **args):
 
         # apply a set-del compiler to the task.
         self.root_task = t
-        _compiler = DeleteThenSetRemover()
-        _compiler.skip_checks = True
-        self.root_task_compiled = _compiler.compile(self.root_task)
+        self.root_task_compiled = _without_delete_then_set(self.root_task)
         task = self.root_task_compiled.problem
 
         # This is required by pypmt to deal with numeric planning.
@@ -55,7 +136,7 @@ class BehaviourSpaceSMT:
         self.encoder        = None
         self.compiled_task  = None
         self.task           = task
-        self.optimal_plan_length = self.__infer_formula_length__(task, args.get('use_pypmt')) if args.get('horizon_length') is None else args.get('horizon_length')
+        self.optimal_plan_length = (plan_length(self.root_task, args.get('use_pypmt')) or 0) if args.get('horizon_length') is None else args.get('horizon_length')
         self.quality_bound  = next(filter(lambda e: e[0] == 'cb', f), ['cb', {'quality-bound': 1.0}])[1]['quality-bound']
         self.formula        = self.__encode_formula__(int(self.optimal_plan_length * self.quality_bound), args.get('horizon_planning_mode', False)) 
         self.features       = {feat_name: features_map[feat_name](self.compiled_task.problem, addinfo) for feat_name, addinfo in self.__update_addinfo__(f[:])}
@@ -63,46 +144,6 @@ class BehaviourSpaceSMT:
 
         self.log      = []
         self.sat_time = []
-
-    def __infer_formula_length__(self, task, usepypmt):
-        # This should solve the planning task using up.
-        # if the planning task is oversubscription planning, then we need to remove the oversubscription metric.
-        # to make sure that the planner solves get the formula len.
-        is_numeric_checker  = [self.task.kind.has_fluents_in_numeric_assignments()]
-        is_numeric_checker += [self.task.kind.has_numeric_fluents()]
-        is_numeric_checker += [self.task.kind.has_numbers()]
-        is_numeric_checker += [self.task.kind.has_simple_numeric_planning()]
-
-        is_oversubscription = self.task.kind.has_oversubscription() or self.task.kind.has_oversubscription_kind()
-
-        plannername   = None
-        plannerparams = {}
-        if any(is_numeric_checker) or is_oversubscription or usepypmt:
-            plannername    = 'oversubscription[symk]' if is_oversubscription else 'SMTPlanner'
-            if is_oversubscription:
-                plannerparams |= {"symk_search_time_limit": "900s"}
-            else:
-                compilation_list  = []
-                compilation_list += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
-                compilation_list += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
-                compilation_list += [["up_grounder", CompilationKind.GROUNDING]]
-                plannerparams |= {
-                    "encoder": "EncoderForall", 
-                    "ub": 1000,
-                    "search-strategy": "SMTSearch", 
-                    "configuration": "forall", 
-                    "run-validation": False,
-                    "compilationlist": list(map(lambda e: (e[0], str(e[1]).replace('CompilationKind.', '')), compilation_list))
-                }
-        else: 
-            plannername    = 'symk'
-            plannerparams |= {"symk_search_time_limit": "900s"}
-        
-        seedplan = None
-        with OneshotPlanner(name=plannername, params=plannerparams) as planner:
-            result   = planner.solve(task)
-            seedplan = result.plan if result.status in UPResults.POSITIVE_OUTCOMES else None
-        return 0 if seedplan is None else len(seedplan.actions)
 
     def __encode_formula__(self, n, horizon_planning_mode):
         is_numeric_checker  = [self.task.kind.has_fluents_in_numeric_assignments()]
@@ -163,9 +204,11 @@ class BehaviourSpaceSMT:
         start_time = time.time()
         is_formula_satisfiable = None
         try:
-            is_formula_satisfiable = self.solver.check(assumption) == z3.sat
+            self.last_answer = self.solver.check(assumption)
+            is_formula_satisfiable = self.last_answer == z3.sat
         except Exception as e:
             is_formula_satisfiable = False
+            self.last_answer = z3.unknown
             self.log.append(f'An error occured while checking the satisfiability of the formula: {e}')
         finally:
             end_time = time.time()

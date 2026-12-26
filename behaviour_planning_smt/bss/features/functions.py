@@ -16,16 +16,15 @@ class FunctionsSMT(DimensionConstructorSMT):
             # assert varname in encoder.up_fluent_to_z3, f'Function {varname} is not in the encoder.'
             # get the last element of the list
             z3var = encoder.up_fluent_to_z3[varname][-1]
-            # create the values boxes.
-            boxes = [z3.And(z3var >= z3.RealVal(i, ctx=encoder.ctx), z3var < z3.RealVal(i + delta, ctx=encoder.ctx)) for i in range(minval, maxval-delta, delta)]
-            
-            boxes.append(z3.And(z3var >= z3.RealVal(maxval-delta, ctx=encoder.ctx), z3var <= z3.RealVal(maxval, ctx=encoder.ctx)))
+            # one box per step of the range; what lies outside it is in the first or
+            # the last box, as in Behaviour Spaces.
+            starts = [z3.RealVal(i, ctx=encoder.ctx) for i in range(minval, maxval, delta)]
             function_dimension_var = z3.Int(f'{self.name}-box-{varname}', ctx=encoder.ctx)
+            box = z3.IntVal(0, ctx=encoder.ctx)
+            for idx, start in enumerate(starts[1:], start=1):
+                box = z3.If(z3var >= start, z3.IntVal(idx, ctx=encoder.ctx), box)
+            self.formula.append(function_dimension_var == box)
 
-            self.formula.extend([box == (function_dimension_var == z3.IntVal(idx, ctx=encoder.ctx)) for idx, box in enumerate(boxes)])
-            self.formula.append(function_dimension_var >= z3.IntVal(minval, ctx=encoder.ctx))
-            self.formula.append(function_dimension_var <= z3.IntVal(maxval, ctx=encoder.ctx))
-            
             self.functions_vars.append((varname, function_dimension_var))
             self.var_domain[varname] = set()
         
@@ -39,5 +38,5 @@ class FunctionsSMT(DimensionConstructorSMT):
             self.var_domain[name].add(predicate_value.as_long())
         return z3.And(ret_value)
 
-def parse_functions_file(inputfile):
-    return parse_declarations_file(inputfile, 'function')
+def parse_functions_file(declarations):
+    return parse_declarations_file(declarations, 'function')

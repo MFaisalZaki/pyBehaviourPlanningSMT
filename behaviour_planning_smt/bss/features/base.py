@@ -2,12 +2,15 @@ from pathlib import Path
 
 from behaviour_spaces.dimensions.declarations import parse_declarations
 
-def parse_declarations_file(inputfile, keyword):
+def parse_declarations_file(declarations, keyword):
     """!
-    Reads a file of (:keyword NAME MIN MAX STEP) lines into a map from names to
-    their name, min, max and delta. No file means no declarations.
+    Reads (:keyword NAME MIN MAX STEP) lines, given as a file or a list of them,
+    into a map from names to their name, min, max and delta. None means no
+    declarations.
     """
-    return parse_declarations([Path(inputfile).read_text()] if inputfile else [], keyword)
+    if isinstance(declarations, (str, Path)) and declarations:
+        declarations = [Path(declarations).read_text()]
+    return parse_declarations(declarations or [], keyword)
 
 class DimensionConstructorSMT:
     def __init__(self, name, task, additional_information):

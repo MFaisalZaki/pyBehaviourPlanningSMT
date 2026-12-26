@@ -1,5 +1,11 @@
+import time
+
 import z3
 from behaviour_planning_smt.bss.behaviour_space import BehaviourSpaceSMT
+from behaviour_planning_smt.planners import COMPLETE, EXHAUSTED, TIMED_OUT
+
+# Fewer than k plans, and z3 gave up on a check: there may be more.
+STOPPED = 'stopped'
 
 class ForbiddenBehaviorSMTPlanner:
     def __init__(self, task, features, **args):
@@ -23,17 +29,33 @@ class ForbiddenBehaviorSMTPlanner:
         if len(plans_list) > 0:      assumptions.append(z3.Not(z3.Or(plans_list), ctx=self.ctx))
         return self.behaviour_space.check(assumptions, self.solver_timeout, self.solver_memorylimit)
 
-    def plan(self, k):
-        behaviour_count = 0
-        while len(self.plan_set) < k :
-            plan = self.__behaviour_generator__(self.plan_set)
-            if plan is None: break
-            self.plan_set.add(plan)
-            behaviour_count += 1
-        
-        while len(self.plan_set) < k :
-            plan = self.__plan_generator__(self.plan_set)
-            if plan is None: break
-            self.plan_set.add(plan)
+    def plan(self, k, timeout=None, on_plan=None):
+        """!
+        Up to k plans: one per behaviour while there are new ones, then further
+        plans of the behaviours found.
 
+        @param timeout: seconds after which the plans found so far are returned.
+        @param on_plan: called with every plan when it is found.
+        """
+        deadline = None if timeout is None else time.monotonic() + timeout
+        per_check = self.solver_timeout
+        self.status = COMPLETE
+        proven = True
+        try:
+            for generate in (self.__behaviour_generator__, self.__plan_generator__):
+                while len(self.plan_set) < k:
+                    if deadline is not None:
+                        left = int(1000 * (deadline - time.monotonic()))
+                        if left <= 0:
+                            self.status = TIMED_OUT
+                            return self.plan_set
+                        self.solver_timeout = min(per_check, left)
+                    plan = generate(self.plan_set)
+                    if plan is None: break
+                    self.plan_set.add(plan)
+                    if on_plan is not None: on_plan(plan)
+                proven = proven and self.behaviour_space.last_answer == z3.unsat
+        finally:
+            self.solver_timeout = per_check
+        if len(self.plan_set) < k: self.status = EXHAUSTED if proven else STOPPED
         return self.plan_set

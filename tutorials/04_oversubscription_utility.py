@@ -7,8 +7,7 @@ attaches a utility to each goal predicate and asks for as much of it as it can
 afford, rather than demanding every goal be met.
 
 The classical rovers instance is not one of those, so this tutorial turns it
-into one the same way the paper experiments do -- see add_utility_values() in
-paper_experiments/utilities.py.
+into one as the oversubscription experiment does (eval/oversubscription.yaml).
 
 Run with: python tutorials/04_oversubscription_utility.py
 """
