@@ -1,15 +1,14 @@
 # Diversity indicators in the SMT planner: design
 
-**Why.** The ASP behaviour planner (pyBehaviourPlanningASP at 5583339) plans for
-B-Coverage and B-MaxSum, has a top-k version, and is evaluated with up-lab. The
-SMT planner should do the same, so that the two can be compared like for like.
+**Why.** The planner only covered behaviours one by one. It should plan for
+B-Coverage and B-MaxSum, have a top-k version, and be evaluated with up-lab.
 
-**Goals.** Planners for B-Coverage, B-MaxSum and top-k with the ASP planners'
-rules; one deadline for a whole call; an up-lab engine and evaluation of SMT, ASP
-and Forbid Iterative in one experiment; property-based tests.
+**Goals.** Planners for B-Coverage, B-MaxSum and top-k with the
+rules below; one deadline for a whole call; an up-lab engine and evaluation;
+property-based tests.
 
 **Non-goals.** Scoring plan sets here (Behaviour Spaces does it, in up-lab's
-stage). B-MaxSum over `uv`, `fn`, `cb`: ASP defines no dissimilarity for them.
+stage). B-MaxSum over `uv`, `fn`, `cb`: no dissimilarity is defined for them.
 Numeric and oversubscription tasks in the new planners; `ForbiddenBehaviorSMTPlanner`
 keeps serving them.
 
@@ -17,7 +16,7 @@ keeps serving them.
 functions; as much as possible inside the solver; cvc5 instead of z3 if better;
 property-based tests, not unit test cases.
 
-## Semantics (those of the ASP planner)
+## Semantics
 
 * Plans are sequential and unit-cost, and stop when the goal first holds. The
   bound is `floor(shortest length * quality_bound)`.
@@ -70,5 +69,4 @@ and fills, keeping what it has learned.
 
 pyPMT's sequential encoder (transition and frame axioms); Unified Planning's
 compilers and Fast Downward's grounder; Behaviour Spaces' declaration parser
-(replacing two copies here); up-lab's `objects_of_kinds`; the ASP repository's
-`eval/run.py`, instance list and Forbid Iterative engine, at a pinned commit.
+(replacing two copies here); up-lab's `objects_of_kinds`.

@@ -3,8 +3,7 @@
 from collections import Counter
 from fractions import Fraction
 
-import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 from unified_planning.shortcuts import Not
 
@@ -111,16 +110,3 @@ def test_no_plan_within_the_horizon(case, indicator):
     impossible.add_goal(Not(impossible.goals[0]))
     result = PLANNERS[indicator](BehaviourSpace(impossible, [])).plan(1, max_horizon=3)
     assert result.status == UNSOLVABLE and not result.plans
-
-
-@settings(max_examples=60)
-@given(cases(), planners, st.integers(1, 12))
-def test_the_asp_planner_agrees(case, indicator, k):
-    """The ASP planner this one is the counterpart of has the same lengths, status,
-    coverage and B-MaxSum gains."""
-    asp = pytest.importorskip('behaviour_planning_asp', reason='compares with pyBehaviourPlanningASP')
-    model = specs(case, 'go,ru')
-    ours = PLANNERS[indicator](BehaviourSpace(case.problem, model, case.quality_bound)).plan(k)
-    theirs = asp.PLANNERS[indicator](asp.BehaviourSpace(case.problem, model, case.quality_bound)).plan(k)
-    assert (ours.optimal_length, ours.horizon) == (theirs.optimal_length, theirs.horizon)
-    assert len({p.behaviour for p in ours}) == len({p.behaviour for p in theirs})

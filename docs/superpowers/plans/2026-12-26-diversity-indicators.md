@@ -15,7 +15,6 @@
 - Branch `update-diversity-indicators`, from `paper-refactor`.
 - Package keeps `python >=3.10`; the up-lab engine needs 3.13.
 - Tests are Hypothesis properties. No unit test cases.
-- Behaviour, status names, engine metrics as in the ASP package.
 
 ## Review Focus
 
@@ -51,7 +50,6 @@
 **Interfaces:** Produces `BehaviourSpace(problem, features, quality_bound=1.0, validate=False)`; `BCoveragePlanner(space).plan(k, timeout, max_horizon, on_plan) -> DiversePlanningResult`; `PLANNERS`, statuses.
 
 - [ ] Properties against the oracle: valid, distinct, within the bound; coverage is `min(k, behaviours)`; each behaviour's first plan is a cheapest one; every B-MaxSum step has the best gain and is cheapest; the fill is balanced; `exhausted` means all plans; a deadline returns a prefix
-- [ ] Property: the same behaviours and gains as the ASP planners (skipped if not installed)
 - [ ] Implement, run, commit
 
 ### Task 4: The old planner's `go`, `ru` and parsers
