@@ -7,8 +7,17 @@ numeric and oversubscription tasks.
 """
 
 from behaviour_planning_smt.behaviour_space import BehaviourSpace
-from behaviour_planning_smt.diversity_model import Behaviour, BehaviourPlan, DiversityModel
-from behaviour_planning_smt.features import FEATURES, Feature, GoalOrderingFeature, ResourceCountFeature
+from behaviour_planning_smt.diversity_model import (
+    Behaviour,
+    BehaviourPlan,
+    DiversityModel,
+)
+from behaviour_planning_smt.features import (
+    FEATURES,
+    Feature,
+    GoalOrderingFeature,
+    ResourceCountFeature,
+)
 from behaviour_planning_smt.planners import (
     COMPLETE,
     EXHAUSTED,

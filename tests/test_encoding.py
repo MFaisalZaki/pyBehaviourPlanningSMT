@@ -6,11 +6,11 @@ from collections import Counter
 import z3
 from hypothesis import given
 from hypothesis import strategies as st
-from oracle import text
-from strategies import arbitrary, cases, errands
 
 from behaviour_planning_smt import BehaviourSpace
 from behaviour_planning_smt.task import SAT, UNSAT, Deadline, Program
+from oracle import text
+from strategies import arbitrary, cases, errands
 
 FOREVER = Deadline(None)
 

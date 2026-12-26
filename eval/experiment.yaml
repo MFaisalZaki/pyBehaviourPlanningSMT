@@ -1,0 +1,145 @@
+# Evaluation of the SMT behaviour planners against the ASP behaviour planners and
+# Forbid Iterative, run with up-lab (https://github.com/MFaisalZaki/uplab):
+#
+#   eval/run.sh --smoke                 # check the pipeline on a few small tasks
+#   eval/run.sh --partition <name>      # the whole evaluation, prepared for Slurm
+#
+# The tasks, requests, limits, stages and the variants of the other planners are
+# those of pyBehaviourPlanningASP's eval/experiment.yaml, whose checkout run.sh
+# puts in .asp. All planners are in one experiment because the diversity reports
+# compare the instances that every variant solved. Results go to
+# eval/experiments/<name>.
+name: bplan-smt
+
+benchmarks:
+  - name: classical
+    source: https://github.com/AI-Planning/classical-domains
+    rev: 4bd0b42d89ea02bd38af6f93cf20a0ab0cbda9d9     # pinned; the commit is recorded with every run
+    subdir: classical
+    # The tasks are those listed in that file. eval/run.sh --include takes
+    # tasks from the whole collection instead; the `exclude` below applies to both.
+    manifest: .asp/eval/instances.yaml
+    exclude:
+      - "*adl*/*"                 # the ADL formulations; their STRIPS ones are kept
+      # Unified Planning's PDDL reader cannot parse these domains:
+      - "logistics00/*"
+      - "optical-telegraphs/*"
+      - "philosophers/*"
+      - "psr-large/*"
+      - "psr-middle/*"
+      - "storage/*"
+      - "tyreworld/*"
+    # What the resource-count feature (ru) counts, per domain: every object of
+    # these kinds, a kind being a type or, in an untyped domain, a unary
+    # predicate of the initial state such as (truck truck0). Domains not listed
+    # have no resources and are planned with the goal ordering (go) alone.
+    attributes:
+      "assembly/*":     {resources: {kinds: [resource]}}
+      "barman-*/*":     {resources: {kinds: [dispenser]}}
+      "childsnack-*/*": {resources: {kinds: [tray]}}
+      "depot/*":        {resources: {kinds: [truck]}}
+      "driverlog/*":    {resources: {kinds: [truck]}}
+      "floortile-*/*":  {resources: {kinds: [robot]}}
+      "logistics98/*":  {resources: {kinds: [truck]}}
+      "rovers/*":       {resources: {kinds: [rover]}}
+      "rovers-02/*":    {resources: {kinds: [rover]}}
+
+planners:
+  - name: bplan-smt
+    source: ["-e", ".."]          # this checkout, editable: runs use the working tree
+    python: "3.13"                # up-lab's worker needs 3.13 or later
+  - name: bplan-asp
+    source: ["-e", "./.asp"]
+    python: "3.13"
+  # Forbid Iterative, then a selection with Behaviour Spaces (.asp/eval/fi). Both are
+  # pinned to a commit; up_fi compiles FI when it is installed, which needs git,
+  # make and a C++ compiler and takes a few minutes.
+  - name: fi
+    python: "3.13"
+    source:
+      - "-e"
+      - "./.asp"                  # the resources of a domain, as the ASP planners read them
+      - "-e"
+      - "./.asp/eval/fi"
+      - "up_fi @ git+https://github.com/MFaisalZaki/up-fi.git@359faf1b9de6bd40f7125504201ce50a631f9d44"
+      - "behaviour-spaces @ git+https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning.git@d26f90ad6ab61d3f16d0075a2e4e75544aced3b2"
+
+variants:
+  # The SMT planners, with the parameters of the ASP planners below.
+  - name: bp-smt-topk
+    planner: bplan-smt
+    engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
+    params: {features: []}
+  - name: bp-smt-coverage
+    planner: bplan-smt
+    engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
+    params: {indicator: B-Coverage, features: [go, ru], resources: "${task.resources}"}
+  - name: bp-smt-maxsum
+    planner: bplan-smt
+    engine: "behaviour_planning_smt.up_engine:BehaviourPlannerSMT"
+    params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}"}
+  # No diversity model: the planner only forbids the plans it has found
+  # (the top-k version).
+  - name: bp-asp-topk
+    planner: bplan-asp
+    engine: "behaviour_planning_asp.up_engine:BehaviourPlannerASP"
+    params: {features: []}
+  # B-Coverage and B-MaxSum over the behaviour space of go and, where the
+  # domain has resources, ru.
+  - name: bp-asp-coverage
+    planner: bplan-asp
+    engine: "behaviour_planning_asp.up_engine:BehaviourPlannerASP"
+    params: {indicator: B-Coverage, features: [go, ru], resources: "${task.resources}"}
+  - name: bp-asp-maxsum
+    planner: bplan-asp
+    engine: "behaviour_planning_asp.up_engine:BehaviourPlannerASP"
+    params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}"}
+  # Forbid Iterative: FI's top-k planner finds the pool_factor * k shortest plans
+  # within the bound, and Behaviour Spaces selects k of them for the same two
+  # indicators, under the same diversity model. FI may take pool_time of the
+  # time limit.
+  - name: fi-coverage
+    planner: fi
+    engine: "fi_behaviour_selection:FIBehaviourSelection"
+    params: {indicator: B-Coverage, features: [go, ru], resources: "${task.resources}", pool_factor: 10, pool_time: 0.5}
+  - name: fi-maxsum
+    planner: fi
+    engine: "fi_behaviour_selection:FIBehaviourSelection"
+    params: {indicator: B-MaxSum, features: [go, ru], resources: "${task.resources}", pool_factor: 10, pool_time: 0.5}
+
+# Every variant is asked for k plans whose length is at most quality_bound
+# times that of a shortest plan. The bound is 1.0 throughout: shortest plans only.
+requests:
+  - {name: k5,    mode: planset, k: 5,    quality_bound: 1.0}
+  - {name: k10,   mode: planset, k: 10,   quality_bound: 1.0}
+  - {name: k100,  mode: planset, k: 100,  quality_bound: 1.0}
+  - {name: k1000, mode: planset, k: 1000, quality_bound: 1.0}
+
+limits: {time: 1800, memory_mb: 16384, cores: 1}   # enforced by Slurm; none on this machine
+
+# After validation, every run's plan set is scored with Behaviour Spaces
+# (https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning, pinned by
+# up-lab) under the diversity model the planners plan for: go and, in a domain
+# with resources, rc. The planners' `ru` is the number of resources a plan
+# uses, which Behaviour Spaces calls `rc` (its own `ru` is the set of them).
+# rc is left out of a task without resources. One scorer for every variant:
+# the numbers the planners report themselves are not used.
+stages:
+  - name: behaviour-spaces
+    options:
+      dimensions:
+        - go
+        - [rc, {resources: "${task.resources}", min-count: 1}]
+
+executor:
+  kind: slurm                     # eval/run.sh --local runs on this machine instead
+  workers: 4                      # runs at a time on this machine
+  slurm:
+    partition: null               # or eval/run.sh --partition/--qos/--account;
+    qos: null                     # null uses the cluster's default
+    account: null
+    array_parallelism: 100        # runs of one array executing at once
+
+reports:
+  - {name: plansets, query: builtin:plansets, render: csv}   # per run: plans asked, returned, valid, distinct
+  - {name: errors,   query: builtin:errors,   render: csv}

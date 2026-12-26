@@ -6,7 +6,11 @@ from collections.abc import Sequence
 
 import z3
 
-from behaviour_planning_smt.diversity_model import BehaviourPlan, DiversityModel, FeatureSpec
+from behaviour_planning_smt.diversity_model import (
+    BehaviourPlan,
+    DiversityModel,
+    FeatureSpec,
+)
 from behaviour_planning_smt.task import EncodedTask, Program
 
 

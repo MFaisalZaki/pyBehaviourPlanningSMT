@@ -2,7 +2,35 @@
 Implementation for the `Behaviour Planning: A Toolbox for Diverse Planning` paper.
 
 # Installation
-Installation is easy; just run `python -m venv venv && source venv/bin/activate && pip install .` The package requires python `>=3.10` and is tested on python3.12.
+Installation is easy; just run `python -m venv venv && source venv/bin/activate && pip install .` The package requires python `>=3.10,<3.14` and is tested on python3.10, 3.12 and 3.13.
+
+# Planning for a diversity indicator
+For classical tasks, two planners select the plans for a diversity indicator while planning:
+
+```python
+from unified_planning.io import PDDLReader
+from behaviour_planning_smt import BehaviourSpace, BCoveragePlanner, BMaxSumPlanner
+
+task = PDDLReader().parse_problem('PATH-TO-DOMAIN-FILE', 'PATH-TO-PROBLEM-FILE')
+
+# The goal ordering, and the number of these objects that a plan uses.
+space = BehaviourSpace(task, ['go', ('ru', ['rover0', 'rover1'])], quality_bound=1.0)
+
+result = BCoveragePlanner(space).plan(k=5, timeout=600)   # or BMaxSumPlanner(space)
+print(result.status, result.optimal_length, result.horizon)
+for p in result.plans:
+    print(p.plan.behaviour_str, p.behaviour['ru'], p.cost, p.plan)
+```
+
+* `BCoveragePlanner` returns as many distinct behaviours as there are, up to `k`, each with a cheapest plan.
+* `BMaxSumPlanner` starts with a shortest plan and then adds the new behaviour farthest from those it has (the largest sum of dissimilarities), with its cheapest plan.
+* `BehaviourSpace(task, [])` is the top-k version: `k` distinct plans, whatever their behaviour.
+
+Plans have at most `floor(shortest length * quality_bound)` actions; cost is unit. When there are fewer behaviours than `k`, every further round adds one plan per behaviour. `status` is `complete`, `exhausted` (fewer than `k` plans exist within the bound), `unsolvable` or `timeout`, which still returns the plans found. `ru` also takes the path of a resources file.
+
+These are the planners of [pyBehaviourPlanningASP](https://github.com/MFaisalZaki/pyBehaviourPlanningASP), with the same features and dissimilarities, for z3. To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`.
+
+Numeric and oversubscription tasks, and the dimensions `cb`, `uv` and `fn`, are for `ForbiddenBehaviorSMTPlanner`, which the rest of this page describes.
 
 # How to use
 Runnable tutorials live in [tutorials/](tutorials/), starting with
@@ -68,7 +96,7 @@ The `ru` dimension reads a resources file, one entry per line with the syntax `(
 (:resource rover1 0 100 5)
 (:resource rover2 0 100 5)
 ```
-`NAME` is matched as a substring against the grounded action names, and entries matching no action are dropped. `ru` reads nothing but the name: the three numbers are required by the parser and then ignored, which is why the resource data under `paper_experiments/data/classical-domains-ru-info` gives them in a different order and still works.
+`NAME` is an object of the task. A plan uses it when one of its actions takes it as an argument, and entries that no action takes are dropped. `ru` reads nothing but the name: the three numbers are required by the parser and then ignored, which is why the resource data under `paper_experiments/data/classical-domains-ru-info` gives them in a different order and still works.
 
 The `fn` dimension reads a functions file, which uses the `:function` keyword and names a numeric fluent of the task: `(:function NAME MINVALUE MAXVALUE STEPSIZE)`. For the numeric rover domain:
 ```
@@ -92,6 +120,13 @@ Both parsers accept only these entries; neither file format supports comments.
 # skip the plan-length inference step and encode a fixed horizon of 20 steps.
 planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=20, horizon_planning_mode=True)
 ```
+
+# Tests
+```
+pip install '.[test]'
+pytest -n auto                                # HYPOTHESIS_PROFILE=thorough for ten times the examples
+```
+The tests are properties, checked with [Hypothesis](https://hypothesis.readthedocs.io) on random tasks against every plan there is, found by brute force. With `behaviour_planning_asp` or `up_lab_worker` installed they also compare with the ASP planners and test the engine.
 
 # Citation
 ```

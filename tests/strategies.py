@@ -1,6 +1,6 @@
 """Random small planning tasks, of two families: arbitrary ones, for the encoding
-(negative conditions, conditional effects, actions that add and delete the same
-fact), and errands, which have many behaviours of different costs."""
+(negative and disjunctive conditions, conditional effects, actions that add and
+delete the same fact), and errands, which have many behaviours of different costs."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ from dataclasses import dataclass
 import unified_planning.shortcuts as ups
 from hypothesis import assume
 from hypothesis import strategies as st
-from oracle import GroundTask
 from unified_planning.exceptions import UPConflictingEffectsException
+
+from oracle import GroundTask
 
 ups.get_environment().credits_stream = None
 
@@ -55,13 +56,16 @@ def arbitrary(draw):
         expression = atom(terms)
         return ups.Not(expression) if draw(st.booleans()) else expression
 
+    def condition(terms):
+        return ups.Or(literal(terms), literal(terms)) if draw(st.integers(0, 3)) == 0 else literal(terms)
+
     for number in range(draw(st.integers(1, 3))):
         types = draw(st.lists(st.sampled_from([robot, thing]), min_size=1, max_size=2))
         action = ups.InstantaneousAction(f'act{number}', **{f'v{i}': t for i, t in enumerate(types)})
         for _ in range(draw(st.integers(0, 1))):
-            action.add_precondition(literal(action.parameters))
+            action.add_precondition(condition(action.parameters))
         for _ in range(draw(st.integers(1, 3))):
-            when = literal(action.parameters) if draw(st.integers(0, 4)) == 0 else True
+            when = condition(action.parameters) if draw(st.integers(0, 4)) == 0 else True
             try:
                 action.add_effect(atom(action.parameters), draw(st.integers(0, 3)) > 0, when)
             except UPConflictingEffectsException:
@@ -79,6 +83,10 @@ def arbitrary(draw):
         problem.set_initial_value(atom(objects), True)
     for _ in range(draw(st.integers(1, 3))):
         problem.add_goal(literal(objects) if draw(st.integers(0, 3)) == 0 else atom(objects))
+    if draw(st.integers(0, 3)) == 0:
+        either, other = atom(objects), atom(objects)
+        assume(either != other)   # else it simplifies to a goal atom
+        problem.add_goal(ups.Or(either, other))
     return problem
 
 
@@ -133,7 +141,7 @@ def cases(draw, family=None):
     quality_bound = draw(st.sampled_from([1.0, 1.0, 1.5, 2.0]))
     truth = GroundTask(problem)
     goals = {(atom, wanted) for _, atom, wanted in truth.goals}
-    assume(all((atom, not wanted) not in goals for atom, wanted in goals))
+    assume(goals and all((atom, not wanted) not in goals for atom, wanted in goals))
     shortest = truth.shortest(LIMIT)
     assume(shortest is not None)
     bound = min(int(shortest * quality_bound), LIMIT + 1)

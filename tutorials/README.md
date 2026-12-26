@@ -22,6 +22,7 @@ underlying planners are chatty on stdout.
 | [04_oversubscription_utility.py](04_oversubscription_utility.py) | The `uv` dimension, and turning a classical task into an oversubscription one. |
 | [05_planner_options.py](05_planner_options.py) | Controlling the horizon: `horizon_length`, `horizon_planning_mode` and `use_pypmt`. |
 | [06_custom_dimension.py](06_custom_dimension.py) | Writing and registering a dimension of your own. |
+| [07_diversity_indicators.py](07_diversity_indicators.py) | Planning for B-Coverage and B-MaxSum on a classical task. |
 
 ## The bundled tasks
 
@@ -35,6 +36,6 @@ with instance 3, which has two rovers, so a plan has a real choice about how
 much of the fleet to use. Its `resources.txt` lists both rovers for the `ru`
 dimension, matching the instance 3 entry in
 `paper_experiments/data/classical-domains-ru-info/rovers/rovers-2006.json`.
-Tutorials 3, 4 and 6 use it.
+Tutorials 3, 4, 6 and 7 use it.
 
 See the [main README](../README.md) for the full list of dimensions and options.

@@ -10,26 +10,22 @@ from unified_planning.plans import ActionInstance
 
 
 class GroundTask:
-    """A task of tests/strategies.py run directly: literals and equalities as
-    conditions, an add wins over a delete, and an action that has no effect at
-    all in any state is not one (the planners' grounder leaves those out)."""
+    """A task of tests/strategies.py run directly: an add wins over a delete."""
 
     def __init__(self, problem) -> None:
         self.problem = problem
         self.initial = frozenset(self._key(atom) for atom, value in problem.initial_values.items() if value.is_true())
-        self.goals = sorted({(str(goal), *self._literal(goal, {})) for goal in problem.goals})
+        literals = [goal for goal in problem.goals if not goal.is_or()]
+        self.goals = sorted({(str(goal), *self._literal(goal, {})) for goal in literals})
+        self.disjunctions = [goal for goal in problem.goals if goal.is_or()]
         self.actions = []
         for action in problem.actions:
             for args in product(*(list(problem.objects(p.type)) for p in action.parameters)):
                 binding = {p.name: o.name for p, o in zip(action.parameters, args)}
-                conditions = [self._literal(c, binding) for c in action.preconditions]
                 effects = [(self._literal(e.fluent, binding)[0], e.value.is_true(),
-                            [] if e.condition.is_true() else [self._literal(e.condition, binding)])
-                           for e in action.effects]
-                adds = {atom for atom, value, when in effects if value and not when}
-                if any(value or atom not in adds for atom, value, _ in effects):
-                    self.actions.append((ActionInstance(action, tuple(map(problem.environment.expression_manager.ObjectExp, args))),
-                                         tuple(o.name for o in args), conditions, effects))
+                            e.condition) for e in action.effects]
+                parameters = tuple(map(problem.environment.expression_manager.ObjectExp, args))
+                self.actions.append((ActionInstance(action, parameters), binding, action.preconditions, effects))
 
     def _key(self, atom, binding=None):
         args = (binding[a.parameter().name] if a.is_parameter_exp() else a.object().name for a in atom.args)
@@ -40,16 +36,24 @@ class GroundTask:
             return self._key(expression.arg(0), binding), False
         return self._key(expression, binding), True
 
+    def _holds(self, expression, state, binding=None) -> bool:
+        if expression.is_bool_constant():
+            return expression.is_true()
+        if expression.is_or():
+            return any(self._holds(e, state, binding) for e in expression.args)
+        atom, wanted = self._literal(expression, binding)
+        return (atom in state) == wanted
+
     def _apply(self, state, action):
-        _, _, conditions, effects = action
-        if any((atom in state) != wanted for atom, wanted in conditions):
+        _, binding, conditions, effects = action
+        if not all(self._holds(condition, state, binding) for condition in conditions):
             return None
-        fires = [(atom, value) for atom, value, when in effects
-                 if all((a in state) == wanted for a, wanted in when)]
+        fires = [(atom, value) for atom, value, when in effects if self._holds(when, state, binding)]
         return (state - {a for a, v in fires if not v}) | {a for a, v in fires if v}
 
     def _done(self, state):
-        return all((atom in state) == wanted for _, atom, wanted in self.goals)
+        return (all((atom in state) == wanted for _, atom, wanted in self.goals)
+                and all(self._holds(goal, state) for goal in self.disjunctions))
 
     def plans(self, bound: int):
         """Every plan of at most `bound` actions that stops when the goal first
@@ -88,7 +92,7 @@ class GroundTask:
         ranks = tuple(sum(other < mine for other in first) for mine in first)
         if resources is None:
             return (ranks,)
-        return ranks, len({name for _, names, _, _ in steps for name in names} & set(resources))
+        return ranks, len({name for _, binding, _, _ in steps for name in binding.values()} & set(resources))
 
 
 def text(plan) -> tuple[str, ...]:

@@ -6,8 +6,6 @@ from fractions import Fraction
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from oracle import dissimilarity, text
-from strategies import cases
 from unified_planning.shortcuts import Not
 
 from behaviour_planning_smt import (
@@ -19,6 +17,8 @@ from behaviour_planning_smt import (
     BehaviourSpace,
     BMaxSumPlanner,
 )
+from oracle import dissimilarity, text
+from strategies import cases
 
 planners = st.sampled_from(sorted(PLANNERS))
 MODELS = st.sampled_from(['go', 'go,ru', ''])

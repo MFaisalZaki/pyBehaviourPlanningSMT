@@ -15,6 +15,8 @@ from collections.abc import Iterator
 import z3
 from pypmt.encoders.basic import EncoderSequential
 from unified_planning.engines import SequentialPlanValidator
+from unified_planning.engines.compilers import Grounder
+from unified_planning.engines.results import CompilerResult
 from unified_planning.model import Effect, FNode, InstantaneousAction, Problem
 from unified_planning.model.walkers import FreeVarsExtractor
 from unified_planning.plans import ActionInstance, SequentialPlan
@@ -80,6 +82,28 @@ def _add_wins(action: InstantaneousAction) -> InstantaneousAction:
     return result
 
 
+def _ground_reachable(problem: Problem) -> CompilerResult:
+    """`problem` grounded to the actions Fast Downward finds reachable.
+
+    Fast Downward splits an action at a disjunction in its precondition, and its
+    grounder then instantiates it twice. A task with disjunctions is split by Unified
+    Planning first, only to see which instances are reachable, and those are
+    instantiated once each, disjunctions and all."""
+    grounder = FastDownwardReachabilityGrounder()
+    if not problem.kind.has_disjunctive_conditions():
+        return grounder.compile(problem, CompilationKind.GROUNDING)
+    with Compiler(problem_kind=problem.kind,
+                  compilation_kind=CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING) as compiler:
+        split = compiler.compile(problem, CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING)
+    reachable = grounder.compile(split.problem, CompilationKind.GROUNDING)
+    instances: dict[InstantaneousAction, dict[tuple[FNode, ...], None]] = {a: {} for a in problem.actions}
+    for action in reachable.problem.actions:
+        instance = split.map_back_action_instance(reachable.map_back_action_instance(ActionInstance(action)))
+        instances[instance.action][instance.actual_parameters] = None
+    return Grounder({a: list(parameters) for a, parameters in instances.items()}).compile(
+        problem, CompilationKind.GROUNDING)
+
+
 def _classical(problem: Problem) -> Problem:
     """`problem` without its metrics and the numeric fluents only those read:
     the planners are unit-cost."""
@@ -131,13 +155,19 @@ class EncodedTask:
             compiler.skip_checks = True
             result = compiler.compile(_classical(problem), CompilationKind.QUANTIFIERS_REMOVING)
         lifted = result.problem.clone()
+        # Neither the goal nor an impossible action matters to what is reachable,
+        # and Fast Downward's PDDL has no way to write "false".
+        lifted.clear_goals()
         lifted.clear_actions()
-        lifted.add_actions([_add_wins(action) for action in result.problem.actions])
-        grounded = FastDownwardReachabilityGrounder().compile(lifted, CompilationKind.GROUNDING)
+        lifted.add_actions([_add_wins(action) for action in result.problem.actions
+                            if not any(p.simplify().is_false() for p in action.preconditions)])
+        grounded = _ground_reachable(lifted)
         self.steps: list[ActionInstance] = []
         for action in grounded.problem.actions:
             instance = grounded.map_back_action_instance(ActionInstance(action))
             self.steps.append(ActionInstance(problem.action(instance.action.name), instance.actual_parameters))
+        for goal in result.problem.goals:
+            grounded.problem.add_goal(goal)
         return grounded.problem
 
     def _make_propositional(self, ground: Problem) -> None:
@@ -157,27 +187,34 @@ class EncodedTask:
         for i, atom in enumerate(sorted(atoms, key=str)):
             names[atom] = em.FluentExp(compiled.add_fluent(f'p{i}', default_initial_value=False))
             compiled.set_initial_value(names[atom], ground.initial_value(atom))
+
+        def rename(expression: FNode) -> FNode:
+            return expression.substitute({atom: names[atom] for atom in _atoms(expression)})
+
         # pyPMT cannot encode a task without actions; this one is never applicable.
         never = compiled.add_fluent('never', default_initial_value=False)
         idle = InstantaneousAction('a_never', _env=ground.environment)
         idle.add_precondition(never)
         idle.add_effect(never, True)
+        # Straight into the list: add_action compares each name with all others,
+        # which takes minutes on tens of thousands of actions.
+        actions = compiled.actions
         for i, action in enumerate(ground.actions):
             copy = InstantaneousAction(f'a{i}', _env=ground.environment)
             for precondition in action.preconditions:
-                copy.add_precondition(precondition.substitute(names))
+                copy.add_precondition(rename(precondition))
             for effect in action.effects:
-                copy.add_effect(names[effect.fluent], effect.value, effect.condition.substitute(names))
-            compiled.add_action(copy)
-        compiled.add_action(idle)
+                copy.add_effect(names[effect.fluent], effect.value, rename(effect.condition))
+            actions.append(copy)
+        actions.append(idle)
         for conjunct in conjuncts:
-            compiled.add_goal(em.FluentExp(never) if conjunct.is_false() else conjunct.substitute(names))
+            compiled.add_goal(em.FluentExp(never) if conjunct.is_false() else rename(conjunct))
         self.compiled = compiled
         self.labels: list[str] = []
         self.goals: list[FNode] = []
         for literal in sorted({c for c in conjuncts if _is_literal(c)}, key=str):
             self.labels.append(str(literal))
-            self.goals.append(literal.substitute(names))
+            self.goals.append(rename(literal))
 
     def validate(self, plan: SequentialPlan) -> tuple[bool, str | None]:
         """Check a plan against the original problem with Unified Planning's validator."""

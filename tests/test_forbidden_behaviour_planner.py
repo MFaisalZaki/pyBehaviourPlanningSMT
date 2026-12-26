@@ -1,10 +1,10 @@
 """ForbiddenBehaviorSMTPlanner counts the behaviours the other planners count."""
 
 from hypothesis import assume, given, settings
-from oracle import text
-from strategies import cases, errands
 
 from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
+from oracle import text
+from strategies import cases, errands
 
 
 @settings(max_examples=40)

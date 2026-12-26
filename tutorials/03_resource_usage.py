@@ -24,9 +24,9 @@ resourcesfile = os.path.join(pddls_dir, 'resources.txt')
 #   (:resource rover0 0 100 5)
 #   (:resource rover1 0 100 5)
 #
-# NAME is matched as a *substring* against the grounded action names, so
-# 'rover0' picks up every grounded action mentioning rover0. Resources matching
-# no action are dropped. Unlike the 'fn' dimension, 'ru' only ever reads the
+# NAME is an object of the task, and a plan uses it when one of its actions
+# takes it as an argument. Resources that no action takes are dropped.
+# Unlike the 'fn' dimension, 'ru' only ever reads the
 # name: the three numbers are required by the parser but never used, which is
 # why the repository's own resource data under
 # paper_experiments/data/classical-domains-ru-info carries them in a different
