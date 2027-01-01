@@ -3,9 +3,10 @@
 from collections import Counter
 from fractions import Fraction
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from unified_planning.shortcuts import Not
+from unified_planning.shortcuts import Not, Oversubscription
 
 from behaviour_planning_smt import (
     COMPLETE,
@@ -15,6 +16,7 @@ from behaviour_planning_smt import (
     UNSOLVABLE,
     BehaviourSpace,
     BMaxSumPlanner,
+    UnsupportedTaskError,
 )
 from oracle import dissimilarity, text
 from strategies import cases
@@ -110,3 +112,13 @@ def test_no_plan_within_the_horizon(case, indicator):
     impossible.add_goal(Not(impossible.goals[0]))
     result = PLANNERS[indicator](BehaviourSpace(impossible, [])).plan(1, max_horizon=3)
     assert result.status == UNSOLVABLE and not result.plans
+
+
+@given(cases(), st.booleans(), st.sampled_from([[], ['go']]))
+def test_soft_goals_are_refused(case, keep_goals, features):
+    problem = case.problem.clone()
+    if not keep_goals:
+        problem.clear_goals()
+    problem.add_quality_metric(Oversubscription({goal: 1 for goal in case.problem.goals}))
+    with pytest.raises(UnsupportedTaskError, match='oversubscription'):
+        BehaviourSpace(problem, features)

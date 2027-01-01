@@ -18,6 +18,7 @@ from unified_planning.engines import SequentialPlanValidator
 from unified_planning.engines.compilers import Grounder
 from unified_planning.engines.results import CompilerResult
 from unified_planning.model import Effect, FNode, InstantaneousAction, Problem
+from unified_planning.model.metrics import Oversubscription
 from unified_planning.model.walkers import FreeVarsExtractor
 from unified_planning.plans import ActionInstance, SequentialPlan
 from unified_planning.shortcuts import CompilationKind, Compiler
@@ -107,6 +108,8 @@ def _ground_reachable(problem: Problem) -> CompilerResult:
 def _classical(problem: Problem) -> Problem:
     """`problem` without its metrics and the numeric fluents only those read:
     the planners are unit-cost."""
+    if any(isinstance(metric, Oversubscription) for metric in problem.quality_metrics):
+        raise UnsupportedTaskError('the task has soft goals (oversubscription)')
     result = Problem(problem.name, problem.environment)
     defaults = problem.fluents_defaults
     for fluent in problem.fluents:

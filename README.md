@@ -30,7 +30,7 @@ Plans have at most `floor(shortest length * quality_bound)` actions; cost is uni
 
 To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`.
 
-Numeric and oversubscription tasks are not supported.
+Numeric and oversubscription tasks are not supported: `BehaviourSpace` raises an `UnsupportedTaskError`.
 
 Runnable tutorials live in [tutorials/](tutorials/), starting with [01_getting_started.py](tutorials/01_getting_started.py). They plan a bundled task, so `pip install .` is the only setup needed.
 
