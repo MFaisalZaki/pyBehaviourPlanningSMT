@@ -3,7 +3,6 @@ import re
 import up_pypmt  # noqa: F401, registers SMTPlanner with Unified Planning
 import unified_planning.engines.results as UPResults
 
-from unified_planning.plans import ActionInstance
 from unified_planning.plans.sequential_plan import SequentialPlan
 from unified_planning.model.metrics import Oversubscription
 from unified_planning.engines.compilers.grounder import GrounderHelper
@@ -17,14 +16,12 @@ from behaviour_planning_smt.bss.encodings.seq import EncoderSequential
 
 from behaviour_planning_smt.bss.features.goal_predicate_ordering import GoalPredicatesOrderingSMT
 from behaviour_planning_smt.bss.features.cost_bound_makespan_optimal import MakespanOptimalCostSMT
-from behaviour_planning_smt.bss.features.resources import ResourceCountSMT
 from behaviour_planning_smt.bss.features.utility_value import UtilityValueSMT
 from behaviour_planning_smt.bss.features.functions import FunctionsSMT
 
 features_map = {
     'go': GoalPredicatesOrderingSMT,
     'cb': MakespanOptimalCostSMT,
-    'ru': ResourceCountSMT,
     'uv': UtilityValueSMT,
     'fn': FunctionsSMT
 }
@@ -61,7 +58,7 @@ def _without_delete_then_set(task):
     compiler.skip_checks = True
     return compiler.compile(task)
 
-def plan_length(root_task, usepypmt=None):
+def plan_length(root_task):
     """!
     The length of a first plan for the task, or None if none is found.
     """
@@ -80,7 +77,7 @@ def plan_length(root_task, usepypmt=None):
 
     plannername   = None
     plannerparams = {}
-    if any(is_numeric_checker) or is_oversubscription or usepypmt:
+    if any(is_numeric_checker) or is_oversubscription:
         plannername    = 'oversubscription[symk]' if is_oversubscription else 'SMTPlanner'
         if is_oversubscription:
             plannerparams |= {"symk_search_time_limit": "900s"}
@@ -112,7 +109,7 @@ def plan_length(root_task, usepypmt=None):
     return None if seedplan is None else len(seedplan.actions)
 
 class BehaviourSpaceSMT:
-    def __init__(self, t, f, **args):
+    def __init__(self, t, f, horizon_length=None):
 
         # apply a set-del compiler to the task.
         self.root_task = t
@@ -125,15 +122,15 @@ class BehaviourSpaceSMT:
         self.encoder        = None
         self.compiled_task  = None
         self.task           = task
-        self.optimal_plan_length = (plan_length(self.root_task, args.get('use_pypmt')) or 0) if args.get('horizon_length') is None else args.get('horizon_length')
+        self.optimal_plan_length = (plan_length(self.root_task) or 0) if horizon_length is None else horizon_length
         self.quality_bound  = next(filter(lambda e: e[0] == 'cb', f), ['cb', {'quality-bound': 1.0}])[1]['quality-bound']
-        self.formula        = self.__encode_formula__(int(self.optimal_plan_length * self.quality_bound), args.get('horizon_planning_mode', False)) 
+        self.formula        = self.__encode_formula__(int(self.optimal_plan_length * self.quality_bound))
         self.features       = {feat_name: features_map[feat_name](self.compiled_task.problem, addinfo) for feat_name, addinfo in self.__update_addinfo__(f[:])}
         self.solver         = self.__create_smt_solver__(self.formula)
 
         self.log = []
 
-    def __encode_formula__(self, n, horizon_planning_mode):
+    def __encode_formula__(self, n):
         is_numeric_checker  = [self.task.kind.has_fluents_in_numeric_assignments()]
         is_numeric_checker += [self.task.kind.has_numeric_fluents()]
         is_numeric_checker += [self.task.kind.has_numbers()]
@@ -150,18 +147,8 @@ class BehaviourSpaceSMT:
             self.compiled_task = compiler.compile(self.task)
 
         self.encoder = EncoderSequential(self.compiled_task.problem)
-        # The names of the objects each grounded action was instantiated with.
-        self.encoder.action_objects = {
-            action.name: {str(arg) for arg in self.compiled_task.map_back_action_instance(ActionInstance(action)).actual_parameters}
-            for action in self.compiled_task.problem.actions
-        }
 
-        args = {
-            'formula_length': n, 
-            'horizon_planning': horizon_planning_mode
-        }
-
-        formula = self.encoder.encode_n(**args)
+        formula = self.encoder.encode_n(n)
         setattr(self.compiled_task.problem, 'encoder', self.encoder)
         return formula
     

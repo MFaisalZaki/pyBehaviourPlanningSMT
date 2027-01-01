@@ -23,27 +23,8 @@ def validate(self):
 
     return self.isvalid
 
-def flattern_list(list_of_lists):
-    return sum((flattern_list(sub) if isinstance(sub, list) else [sub] for sub in list_of_lists), [])
-
 def get_actions_vars(self, step):
     return list(map(lambda x: x[step], self.up_actions_to_z3.values()))
 
-def get_all_action_vars(self, name):
-    """!
-    Function used to recover the plan: given the var name, 
-    return all the z3 vars
-    """
-    return self.up_actions_to_z3[name]
-
 def disable_actions_at_t(self, t):
     return [z3.Not(z3.Or(self.get_actions_vars(t)), ctx=self.ctx)]
-
-def actions_that_uses_resource(self, resource_name):
-    # Get the grounded actions that take the object resource_name as an argument.
-    actions_names = [action for action in self.up_actions_to_z3 if resource_name in self.action_objects[action]]
-    # For every action get all its vars across the time steps.
-    actions_vars = [self.get_all_action_vars(action) for action in actions_names]
-    # Flattern this list of lists.
-    actions_vars = flattern_list(actions_vars)
-    return actions_vars

@@ -77,7 +77,6 @@ Each dimension is a `[name, additional-info]` pair. The supported names are:
 | ---- | ------- | --------------- |
 | `go` | Goal predicate ordering | ignored, pass `{}` |
 | `cb` | Makespan-optimal cost bound | `{"quality-bound": <float>}` |
-| `ru` | Resource usage count | path to a resources file |
 | `uv` | Utility value | `{}`, requires an oversubscription task |
 | `fn` | Numeric function values | path to a functions file, or a list of its lines |
 
@@ -90,13 +89,13 @@ On an oversubscription task `cb` inverts: rather than requiring plans to be at l
 The `uv` dimension requires the task to define an oversubscription quality metric with a utility value per goal, otherwise the planner raises an assertion error. [tutorials/04_oversubscription_utility.py](tutorials/04_oversubscription_utility.py) shows how to attach one to a classical task.
 
 ## Resources and functions files
-The `ru` dimension reads a resources file, one entry per line with the syntax `(:resource NAME MINVALUE MAXVALUE STEPSIZE)`. For the rover domain:
+The `ru` feature of `BehaviourSpace` takes the object names as a list, or a resources file with one entry per line: `(:resource NAME MINVALUE MAXVALUE STEPSIZE)`. For the rover domain:
 ```
 (:resource rover0 0 100 5)
 (:resource rover1 0 100 5)
 (:resource rover2 0 100 5)
 ```
-`NAME` is an object of the task. A plan uses it when one of its actions takes it as an argument, and entries that no action takes are dropped. `ru` reads nothing but the name: the three numbers are required by the parser and then ignored.
+`NAME` is an object of the task. A plan uses it when one of its actions takes it as an argument. `ru` reads nothing but the name: the three numbers are required by the parser and then ignored.
 
 The `fn` dimension reads a functions file, which uses the `:function` keyword and names a numeric fluent of the task: `(:function NAME MINVALUE MAXVALUE STEPSIZE)`. For the numeric rover domain:
 ```
@@ -108,17 +107,15 @@ The `fn` dimension reads a functions file, which uses the `:function` keyword an
 Both parsers accept only these entries; neither file format supports comments.
 
 ## Planner options
-`ForbiddenBehaviorSMTPlanner` forwards any extra keyword arguments to the underlying behaviour space:
+`ForbiddenBehaviorSMTPlanner` takes one option:
 
 | Option | Default | Meaning |
 | ------ | ------- | ------- |
 | `horizon_length` | `None` | Skip the plan-length inference step and use this value as the optimal plan length. It is still scaled by `cb`'s quality bound to give the formula length. |
-| `horizon_planning_mode` | `False` | Pin the horizon to the formula's last step instead of binding it to the first step at which the goal holds, so plans are read from the whole formula rather than truncated at the goal. |
-| `use_pypmt` | `None` | Force the SMT planner when inferring the plan length. Numeric and oversubscription tasks use it regardless. |
 
 ```python
-# skip the plan-length inference step and encode a fixed horizon of 20 steps.
-planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=20, horizon_planning_mode=True)
+# skip the plan-length inference step and take 20 as the plan length.
+planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=20)
 ```
 
 # Tests

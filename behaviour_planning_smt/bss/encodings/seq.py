@@ -11,10 +11,10 @@ from unified_planning.plans import ActionInstance
 from pypmt.encoders.basic import EncoderSequential, EncoderForall
 
 from behaviour_planning_smt.bss.encodings.utilities import flattern_expression
-from behaviour_planning_smt.bss.encodings.common    import validate, actions_that_uses_resource, disable_actions_at_t, get_actions_vars, get_all_action_vars
+from behaviour_planning_smt.bss.encodings.common    import validate, disable_actions_at_t, get_actions_vars
 
 # append some extra functions to the EncoderSequential.
-def encode_n(self, **kwargs):
+def encode_n(self, formula_length):
     """!
     This method encodes a formula into a list of assertions.
 
@@ -36,10 +36,6 @@ def encode_n(self, **kwargs):
     Returns:
     list: The list of assertions resulting from the encoding.
     """
-    formula_length = kwargs.get('formula_length', None)
-    assert formula_length is not None, 'formula_length is required to encode the formula.'
-    horizon_planning = kwargs.get('horizon_planning', False)
-
     self.task_is_oversubscription_planning = self.task.kind.has_oversubscription()
 
     self.goal_states = []
@@ -96,26 +92,23 @@ def encode_n(self, **kwargs):
         self.assertions.append(z3.Not(z3.Or(last_step_actions), ctx=self.ctx))
 
     # encode possible goal states.
-    if horizon_planning:
-        self.horizon_var = z3.IntVal(len(self)-1, ctx=self.ctx)
-    else:
-        if self.task_is_oversubscription_planning:
-            # No state has to be reached and a plan may go on after a goal, so it
-            # ends with its last action. It has at least one.
-            steps_with_an_action = [(z3.Or(self.get_actions_vars(t)), 1) for t in range(0, len(self)-1)]
-            self.assertions.extend(z3.PbEq(steps_with_an_action, idx) == (self.horizon_var == z3.IntVal(idx, ctx=self.ctx))
-                                   for idx in range(1, len(self)))
-            return self.assertions
+    if self.task_is_oversubscription_planning:
+        # No state has to be reached and a plan may go on after a goal, so it
+        # ends with its last action. It has at least one.
+        steps_with_an_action = [(z3.Or(self.get_actions_vars(t)), 1) for t in range(0, len(self)-1)]
+        self.assertions.extend(z3.PbEq(steps_with_an_action, idx) == (self.horizon_var == z3.IntVal(idx, ctx=self.ctx))
+                               for idx in range(1, len(self)))
+        return self.assertions
 
-        self.goal_states = list(map(lambda x: z3.And(x.children()), self.goal_states))
-        if len(self.goal_states) > 0:
-            # encode possible goal states.
-            self.assertions.append(z3.Or(self.goal_states))
+    self.goal_states = list(map(lambda x: z3.And(x.children()), self.goal_states))
+    if len(self.goal_states) > 0:
+        # encode possible goal states.
+        self.assertions.append(z3.Or(self.goal_states))
 
-        # locate the first goal state step.
-        for idx, goal_state in enumerate(self.goal_states):
-            pre_goal_states = [goal_state] if idx == 0 else [goal_state, z3.Not(z3.Or(self.goal_states[:idx]), ctx=self.ctx)]
-            self.assertions.append(z3.And(pre_goal_states) == (self.horizon_var == z3.IntVal(idx+1, ctx=self.ctx)))
+    # locate the first goal state step.
+    for idx, goal_state in enumerate(self.goal_states):
+        pre_goal_states = [goal_state] if idx == 0 else [goal_state, z3.Not(z3.Or(self.goal_states[:idx]), ctx=self.ctx)]
+        self.assertions.append(z3.And(pre_goal_states) == (self.horizon_var == z3.IntVal(idx+1, ctx=self.ctx)))
 
     # we need to check this, since in the case of appending plans, 
     # we could get plans that undo goal states to add more actions.
@@ -161,9 +154,7 @@ EncoderSequential.encode_n                   = encode_n
 EncoderSequential.extract_plan               = extract_plan
 EncoderSequential.encode_execution_semantics = encode_execution_semantics
 EncoderSequential.get_actions_vars           = get_actions_vars
-EncoderSequential.get_all_action_vars        = get_all_action_vars
 EncoderSequential.disable_actions_at_t       = disable_actions_at_t
-EncoderSequential.actions_that_uses_resource = actions_that_uses_resource
 
 # plan_length has pyPMT's planner find the first plan of a numeric task with
 # EncoderForall. These make it take one action per step, so that the plan is a

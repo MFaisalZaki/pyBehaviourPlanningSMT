@@ -18,9 +18,9 @@ underlying planners are chatty on stdout.
 | -------- | ------ |
 | [01_getting_started.py](01_getting_started.py) | Parse a task, pick dimensions, generate diverse plans, read their behaviours, and dump them to disk. |
 | [02_behaviour_space_dimensions.py](02_behaviour_space_dimensions.py) | How the choice of dimensions changes which plans come back, covering `go` and `fn`. |
-| [03_resource_usage.py](03_resource_usage.py) | The `ru` dimension and the resources file. |
+| [03_resource_usage.py](03_resource_usage.py) | Counting the resources a plan uses: the `ru` feature of `BehaviourSpace` and the resources file. |
 | [04_oversubscription_utility.py](04_oversubscription_utility.py) | The `uv` dimension, and turning a classical task into an oversubscription one. |
-| [05_planner_options.py](05_planner_options.py) | Controlling the horizon: `horizon_length`, `horizon_planning_mode` and `use_pypmt`. |
+| [05_planner_options.py](05_planner_options.py) | Controlling the horizon with `horizon_length`. |
 | [06_custom_dimension.py](06_custom_dimension.py) | Writing and registering a dimension of your own. |
 | [07_diversity_indicators.py](07_diversity_indicators.py) | Planning for B-Coverage and B-MaxSum on a classical task. |
 
@@ -34,6 +34,6 @@ fluents, one rover, four waypoints and three goal predicates. It minimises
 [pddls/classical-rovers/](pddls/classical-rovers/) is the IPC-2006 rovers domain
 with instance 3, which has two rovers, so a plan has a real choice about how
 much of the fleet to use. Its `resources.txt` lists both rovers for the `ru`
-dimension. Tutorials 3, 4, 6 and 7 use it.
+feature. Tutorials 3, 4, 6 and 7 use it.
 
 See the [main README](../README.md) for the full list of dimensions and options.

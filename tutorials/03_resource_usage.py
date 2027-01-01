@@ -1,18 +1,20 @@
 """
-Tutorial 3: The resource usage dimension.
+Tutorial 3: The resource usage feature.
 
 'ru' counts how many distinct resources a plan uses, so it tells apart plans
 that solve the same task with different amounts of the fleet. That only means
 something when the task has several resources to choose between, so this
 tutorial uses the classical rovers instance 3, which has two rovers.
 
+It is a feature of BehaviourSpace, for classical tasks, and goes with the
+planners of tutorial 7 rather than with ForbiddenBehaviorSMTPlanner.
+
 Run with: python tutorials/03_resource_usage.py
 """
 
 import os
-import z3
 from unified_planning.io import PDDLReader
-from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
+from behaviour_planning_smt import BCoveragePlanner, BehaviourSpace
 
 pddls_dir     = os.path.join(os.path.dirname(__file__), 'pddls', 'classical-rovers')
 domainfile    = os.path.join(pddls_dir, 'domain.pddl')
@@ -25,35 +27,20 @@ resourcesfile = os.path.join(pddls_dir, 'resources.txt')
 #   (:resource rover1 0 100 5)
 #
 # NAME is an object of the task, and a plan uses it when one of its actions
-# takes it as an argument. Resources that no action takes are dropped.
-# Unlike the 'fn' dimension, 'ru' only ever reads the
-# name: the three numbers are required by the parser but never used.
+# takes it as an argument. Only the name is read: the three numbers are required
+# by the parser but never used. A list of names, ['rover0', 'rover1'], does too.
 
 task = PDDLReader().parse_problem(domainfile, problemfile)
 
-# A quality bound above 1.0 is what makes this dimension interesting. Optimal
+# A quality bound above 1.0 is what makes this feature interesting. Shortest
 # plans tend to agree on how many rovers to use, so allowing plans of up to 1.5x
-# the optimal cost leaves room for a plan that spreads the work differently.
-dims  = []
-dims += [['ru', resourcesfile]]
-dims += [['cb', {"quality-bound": 1.5}]]
+# the shortest length leaves room for a plan that spreads the work differently.
+space  = BehaviourSpace(task, [('ru', resourcesfile)], quality_bound=1.5)
+result = BCoveragePlanner(space).plan(k=4)
+print(f'Shortest plan length: {result.optimal_length}')
+print(f'Got {len(result)} plans.\n')
 
-planner = ForbiddenBehaviorSMTPlanner(task, dims)
-print(f'Optimal plan length: {planner.behaviour_space.optimal_plan_length}')
-
-plans = planner.plan(4)
-print(f'Got {len(plans)} plans.\n')
-
-# behaviour_attr holds one z3 equality per dimension rather than a plain value,
-# and z3 prints those with the number first, as '2 == ru'. Pick the numeral out
-# of the equality's children to recover the count itself.
-def dimension_value(behaviour_expr):
-    return next(a.as_long() for a in behaviour_expr.children() if z3.is_int_value(a))
-
-# The 'ru' value is the number of rovers the plan touched. Plans sharing a value
-# have the same behaviour along this dimension: the planner returns them only
-# once the behaviour space has no unseen behaviour left to offer, which is why
-# asking for 4 plans yields repeats of a value here.
-for i, plan in enumerate(plans):
-    rovers_used = dimension_value(plan.behaviour_attr['ru'])
-    print(f'Plan {i+1}: {len(plan.actions)} actions | rovers used: {rovers_used}')
+# The planner returns a repeated value only once there is no unseen behaviour
+# left to offer, which is why asking for 4 plans yields repeats here.
+for i, plan in enumerate(result):
+    print(f"Plan {i+1}: {plan.cost} actions | rovers used: {plan.behaviour['ru']}")

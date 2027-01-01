@@ -45,14 +45,10 @@ show('go: goal predicate ordering', [['go', {}]])
 # which gives the fluents room to land in different boxes.
 show('fn + cb: numeric function values', [['fn', functionsfile], ['cb', {"quality-bound": 2.0}]])
 
-# The remaining two dimensions need a task this fixture cannot provide, so each
-# gets its own tutorial against the classical rovers instance instead:
-#
-# 'ru'  counts how many distinct resources a plan uses, and needs a task with
-#       several of them to choose between. This one has a single rover, so every
-#       plan would score the same. See 03_resource_usage.py.
+# The remaining dimension needs a task this fixture cannot provide, so it gets
+# its own tutorial against the classical rovers instance instead:
 #
 # 'uv'  scores the utility a plan collects, and needs the task to carry an
 #       oversubscription metric. This one minimises (recharges) instead, so 'uv'
 #       would raise an assertion error. See 04_oversubscription_utility.py.
-print('\nSee 03_resource_usage.py and 04_oversubscription_utility.py for ru and uv.')
+print('\nSee 04_oversubscription_utility.py for uv.')
