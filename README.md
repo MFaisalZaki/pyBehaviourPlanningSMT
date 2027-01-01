@@ -4,7 +4,7 @@ Implementation for the `Behaviour Planning: A Toolbox for Diverse Planning` pape
 # Installation
 Installation is easy; just run `python -m venv venv && source venv/bin/activate && pip install .` The package requires python `>=3.10,<3.14` and is tested on python3.10, 3.12 and 3.13.
 
-# Planning for a diversity indicator
+# How to use
 For classical tasks, two planners select the plans for a diversity indicator while planning:
 
 ```python
@@ -26,97 +26,27 @@ for p in result.plans:
 * `BMaxSumPlanner` starts with a shortest plan and then adds the new behaviour farthest from those it has (the largest sum of dissimilarities), with its cheapest plan.
 * `BehaviourSpace(task, [])` is the top-k version: `k` distinct plans, whatever their behaviour.
 
-Plans have at most `floor(shortest length * quality_bound)` actions; cost is unit. When there are fewer behaviours than `k`, every further round adds one plan per behaviour. `status` is `complete`, `exhausted` (fewer than `k` plans exist within the bound), `unsolvable` or `timeout`, which still returns the plans found. `ru` also takes the path of a resources file.
+Plans have at most `floor(shortest length * quality_bound)` actions; cost is unit. When there are fewer behaviours than `k`, every further round adds one plan per behaviour. `status` is `complete`, `exhausted` (fewer than `k` plans exist within the bound), `unsolvable` or `timeout`, which still returns the plans found.
 
-To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`, and has the numerical and oversubscription experiments of `ForbiddenBehaviorSMTPlanner`, through `ForbiddenBehaviourPlannerSMT`.
+To score a plan set, use [Behaviour Spaces](https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning). [eval/](eval/) runs all of them on the IPC instances with [up-lab](https://github.com/MFaisalZaki/uplab), through the engine `behaviour_planning_smt.up_engine:BehaviourPlannerSMT`.
 
-Numeric and oversubscription tasks, and the dimensions `cb`, `uv` and `fn`, are for `ForbiddenBehaviorSMTPlanner`, which the rest of this page describes.
+Numeric and oversubscription tasks are not supported.
 
-# How to use
-Runnable tutorials live in [tutorials/](tutorials/), starting with
-[01_getting_started.py](tutorials/01_getting_started.py). They plan a bundled task, so
-`pip install .` is the only setup needed. The short version:
+Runnable tutorials live in [tutorials/](tutorials/), starting with [01_getting_started.py](tutorials/01_getting_started.py). They plan a bundled task, so `pip install .` is the only setup needed.
 
-```python
-import os
-from unified_planning.io import PDDLReader, PDDLWriter
-from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
+## Features
+| Name | Feature | Configuration |
+| ---- | ------- | ------------- |
+| `go` | The order in which the goals are achieved | none |
+| `ru` | The number of the given objects that a plan uses | a list of object names, or the path of a resources file |
 
-domainfile  = 'PATH-TO-DOMAIN-FILE'
-problemfile = 'PATH-TO-PROBLEM-FILE'
-
-task = PDDLReader().parse_problem(domainfile, problemfile)
-k = 5 # set the number of required plans
-q = 1.0 # set the quality bound 1.0 for optimal plans only.
-
-# 1. Construct the planner's parameters:
-# - define the behaviour space's dimensions
-dims  = []
-dims += [['go', {}]] # add goal predicate ordering feature.
-dims += [['cb', {"quality-bound": q}]] # add the cost bound feature
-
-# 2. Run the planner.
-planner = ForbiddenBehaviorSMTPlanner(task, dims)
-plans   = planner.plan(k)
-
-# 3. Dump the plans.
-plans_dir = os.path.join(os.path.dirname(__file__), "plans")
-os.makedirs(plans_dir, exist_ok=True)
-task_writer = PDDLWriter(task)
-for i, plan_str in  enumerate([task_writer.get_plan(p) + f';{len(p.actions)} cost (unit)' + f'\n;behaviour: {p.behaviour_str.replace("\n","")}' for p in plans]):
-    with open(os.path.join(plans_dir, f"plan_{i+1}.sas"), "w") as f:
-        f.writelines(plan_str)
-```
-
-`plan(k)` returns a set of at most `k` plans. The planner first enumerates plans with distinct behaviours, and once the behaviour space is exhausted it keeps returning additional plans that reuse the behaviours already found. Every returned plan carries three extra attributes: `behaviour_expr` (the z3 expression), `behaviour_attr` (a per-dimension map) and `behaviour_str` (a printable form).
-
-## Behaviour space dimensions
-Each dimension is a `[name, additional-info]` pair. The supported names are:
-
-| Name | Feature | Additional info |
-| ---- | ------- | --------------- |
-| `go` | Goal predicate ordering | ignored, pass `{}` |
-| `cb` | Makespan-optimal cost bound | `{"quality-bound": <float>}` |
-| `uv` | Utility value | `{}`, requires an oversubscription task |
-| `fn` | Numeric function values | path to a functions file, or a list of its lines |
-
-The list is open. A dimension is a `DimensionConstructorSMT` subclass implementing `__encode__` and `expr`, registered by assigning it into `behaviour_planning_smt.bss.behaviour_space.features_map` under a short name of your choice; the library itself needs no edit. [tutorials/06_custom_dimension.py](tutorials/06_custom_dimension.py) walks through one.
-
-The `cb` dimension is special: its `quality-bound` also scales the encoded formula length, which is `optimal-plan-length * quality-bound`. When `cb` is not among the dimensions, the quality bound defaults to `1.0`, i.e. optimal plans only.
-
-On an oversubscription task `cb` inverts: rather than requiring plans to be at least optimal length, it caps them at `quality-bound * optimal-plan-length`, which becomes the budget a plan may spend collecting utility. The length is that of a shortest plan for all goals. A plan ends with at least one goal holding, and may go on after it reaches one.
-
-The `uv` dimension requires the task to define an oversubscription quality metric with a utility value per goal, otherwise the planner raises an assertion error. [tutorials/04_oversubscription_utility.py](tutorials/04_oversubscription_utility.py) shows how to attach one to a classical task.
-
-## Resources and functions files
-The `ru` feature of `BehaviourSpace` takes the object names as a list, or a resources file with one entry per line: `(:resource NAME MINVALUE MAXVALUE STEPSIZE)`. For the rover domain:
+A resources file has one entry per line, `(:resource NAME MINVALUE MAXVALUE STEPSIZE)`. For the rover domain:
 ```
 (:resource rover0 0 100 5)
 (:resource rover1 0 100 5)
 (:resource rover2 0 100 5)
 ```
-`NAME` is an object of the task. A plan uses it when one of its actions takes it as an argument. `ru` reads nothing but the name: the three numbers are required by the parser and then ignored.
-
-The `fn` dimension reads a functions file, which uses the `:function` keyword and names a numeric fluent of the task: `(:function NAME MINVALUE MAXVALUE STEPSIZE)`. For the numeric rover domain:
-```
-(:function energy_rover0 0 100 5)
-(:function recharges 0 100 2)
-```
-`MINVALUE`, `MAXVALUE` and `STEPSIZE` slice the fluent's range into boxes, and the box a plan ends in becomes its behaviour along that dimension. A value outside the range counts as in the first or the last box. A working example ships in [tutorials/pddls/numeric-rovers/](tutorials/pddls/numeric-rovers/).
-
-Both parsers accept only these entries; neither file format supports comments.
-
-## Planner options
-`ForbiddenBehaviorSMTPlanner` takes one option:
-
-| Option | Default | Meaning |
-| ------ | ------- | ------- |
-| `horizon_length` | `None` | Skip the plan-length inference step and use this value as the optimal plan length. It is still scaled by `cb`'s quality bound to give the formula length. |
-
-```python
-# skip the plan-length inference step and take 20 as the plan length.
-planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=20)
-```
+`NAME` is an object of the task. A plan uses it when one of its actions takes it as an argument. `ru` reads nothing but the name: the three numbers are required by the parser and then ignored. The format does not support comments.
 
 # Tests
 ```

@@ -1,58 +1,50 @@
 """
 Tutorial 1: Getting started.
 
-Generates a set of diverse plans for the numeric rovers task and prints the
-behaviour that makes each of them different.
+Generates a set of diverse plans for the rovers task and prints the behaviour
+that makes each of them different.
 
 Run with: python tutorials/01_getting_started.py
 """
 
 import os
 from unified_planning.io import PDDLReader, PDDLWriter
-from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
+from behaviour_planning_smt import BCoveragePlanner, BehaviourSpace
 
-pddls_dir   = os.path.join(os.path.dirname(__file__), 'pddls', 'numeric-rovers')
+pddls_dir   = os.path.join(os.path.dirname(__file__), 'pddls', 'classical-rovers')
 domainfile  = os.path.join(pddls_dir, 'domain.pddl')
-problemfile = os.path.join(pddls_dir, 'pfile1.pddl')
+problemfile = os.path.join(pddls_dir, 'p03.pddl')
 
 task = PDDLReader().parse_problem(domainfile, problemfile)
 
 k = 4   # the number of required plans.
-q = 1.0 # the quality bound, 1.0 asks for optimal plans only.
+q = 1.0 # the quality bound, 1.0 asks for shortest plans only.
 
-# 1. Define the behaviour space's dimensions. Two plans have the same behaviour
-#    when they agree on every dimension, and the planner only returns one plan
-#    per behaviour until the space runs out.
-dims  = []
-dims += [['go', {}]]                   # the order in which goal predicates are achieved.
-dims += [['cb', {"quality-bound": q}]] # the plan cost, bounded by q * optimal cost.
+# 1. Define the behaviour space. Two plans have the same behaviour when they
+#    agree on every feature. 'go' is the order in which the goals are achieved.
+space = BehaviourSpace(task, ['go'], quality_bound=q)
 
-# 2. Run the planner. Building it solves the task once to find the optimal plan
-#    length, which is why this step takes a moment.
-planner = ForbiddenBehaviorSMTPlanner(task, dims)
-print(f'Optimal plan length: {planner.behaviour_space.optimal_plan_length}')
+# 2. Run the planner. It returns *at most* k plans: one per behaviour and, once
+#    there are no new behaviours, further plans of those it has. The status says
+#    whether there were k.
+result = BCoveragePlanner(space).plan(k)
+print(f'Shortest plan length: {result.optimal_length}')
+print(f'Asked for {k} plans, got {len(result)}: {result.status}.')
 
-# plan(k) returns *at most* k plans. It stops early when neither a new behaviour
-# nor a new plan can be found, so always check what you actually got back.
-plans = planner.plan(k)
-print(f'Asked for {k} plans, got {len(plans)}.')
-
-# 3. Inspect the behaviours. Every returned plan carries three extra attributes:
-#    behaviour_expr (the z3 expression), behaviour_attr (a value per dimension)
-#    and behaviour_str (a printable form).
-for i, plan in enumerate(plans):
-    print(f'\nPlan {i+1}: {len(plan.actions)} actions')
-    print(f'  dimensions: {list(plan.behaviour_attr.keys())}')
-    print(f'  behaviour:  {plan.behaviour_str[:100]}...')
+# 3. Inspect the behaviours. plan.plan is the Unified Planning plan, and has the
+#    behaviour in a printable form as behaviour_str.
+for i, plan in enumerate(result):
+    print(f'\nPlan {i+1}: {plan.cost} actions')
+    print(f'  behaviour: {plan.plan.behaviour_str}')
 
 # 4. Dump the plans to disk, annotated with their cost and behaviour.
 plans_dir = os.path.join(os.path.dirname(__file__), 'plans')
 os.makedirs(plans_dir, exist_ok=True)
 task_writer = PDDLWriter(task)
-for i, plan in enumerate(plans):
-    plan_str  = task_writer.get_plan(plan)
-    plan_str += f';{len(plan.actions)} cost (unit)'
-    plan_str += f'\n;behaviour: {plan.behaviour_str}'
+for i, plan in enumerate(result):
+    plan_str  = task_writer.get_plan(plan.plan)
+    plan_str += f';{plan.cost} cost (unit)'
+    plan_str += f'\n;behaviour: {plan.plan.behaviour_str}\n'
     with open(os.path.join(plans_dir, f'plan_{i+1}.sas'), 'w') as f:
-        f.writelines(plan_str)
-print(f'\nWrote {len(plans)} plans to {plans_dir}')
+        f.write(plan_str)
+print(f'\nWrote {len(result)} plans to {plans_dir}')

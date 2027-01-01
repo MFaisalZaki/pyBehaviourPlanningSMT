@@ -1,15 +1,12 @@
 """
-Tutorial 3: The resource usage feature.
+Tutorial 2: The resource usage feature.
 
 'ru' counts how many distinct resources a plan uses, so it tells apart plans
 that solve the same task with different amounts of the fleet. That only means
 something when the task has several resources to choose between, so this
 tutorial uses the classical rovers instance 3, which has two rovers.
 
-It is a feature of BehaviourSpace, for classical tasks, and goes with the
-planners of tutorial 7 rather than with ForbiddenBehaviorSMTPlanner.
-
-Run with: python tutorials/03_resource_usage.py
+Run with: python tutorials/02_resource_usage.py
 """
 
 import os

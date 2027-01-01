@@ -9,14 +9,12 @@ readme = "README.md"
 [tool.poetry.dependencies]
 # behaviour-spaces has no 3.14 yet. eval/ needs 3.13, which up-lab requires.
 python = ">=3.10,<3.14"
-up-symk = "1.4.0"
 z3-solver = "^4.13.0.0"
-# Reads the resource and function declarations.
+# Reads the resource declarations.
 behaviour-spaces = {git = "https://github.com/MFaisalZaki/BehaviourSpaces4DiversityPlanning.git", rev = "d26f90ad6ab61d3f16d0075a2e4e75544aced3b2"}
 numpy = "^1.26.4"
 unified_planning= "^1.3.0"
 pypmt = {git = "https://github.com/pyPMT/pyPMT.git"}
-up_pypmt = {git = "https://github.com/pyPMT/up-pypmt.git"}
 up-fast-downward = "^0.4.1"
 setuptools= "^74.1.1"
 hypothesis = {version = "^6.100", optional = true}

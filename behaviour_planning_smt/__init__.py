@@ -2,8 +2,7 @@
 
 Features map every plan to a behaviour, and the planners return plans whose
 behaviours are distinct (B-Coverage) or far apart (B-MaxSum), within a cost bound,
-straight out of z3. ``behaviour_planning_smt.fbi.planner`` has the planner for
-numeric and oversubscription tasks.
+straight out of z3.
 """
 
 from behaviour_planning_smt.behaviour_space import BehaviourSpace

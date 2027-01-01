@@ -1,8 +1,7 @@
 """Planning for a diversity indicator: B-Coverage, B-MaxSum and top-k.
 
-The planners of the other tutorials collect distinct behaviours. The two here
-select plans for an indicator while they plan: as many behaviours as possible, or
-behaviours as far apart as possible. The task has two rovers and is classical.
+The planners select plans for an indicator while they plan: as many behaviours
+as possible, or behaviours as far apart as possible. The task has two rovers.
 """
 
 import os

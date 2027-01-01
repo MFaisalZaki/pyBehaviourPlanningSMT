@@ -77,8 +77,7 @@ class DiversityModel:
                 continue
             key, config = (spec, None) if isinstance(spec, str) else (*spec, None)[:2]
             if key not in FEATURES:
-                raise ValueError(f'Unknown feature {key!r}; known: {sorted(FEATURES)}. The dimensions cb, uv and '
-                                 'fn are those of ForbiddenBehaviorSMTPlanner.')
+                raise ValueError(f'Unknown feature {key!r}; known: {sorted(FEATURES)}.')
             features.append(FEATURES[key](task, config))
         return cls(features)
 

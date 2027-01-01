@@ -72,32 +72,3 @@ In `eval/experiments/<name>/`:
 | `reports/plansets.csv`, `errors.csv` | per run: plans asked, returned, valid, distinct; and the errors |
 | `exports/` | every recorded value as CSV: `runs.csv`, `plans.csv`, `tasks.csv`, `metrics.csv` |
 | `runs/<run-id>/` | what was asked, the result, the plans, their validation and scores |
-
-## The numerical and oversubscription experiments
-
-Two more experiments run `ForbiddenBehaviorSMTPlanner`, with the same commands and
-`--experiment`:
-
-```bash
-eval/run.sh --experiment eval/numerical.yaml --smoke
-eval/run.sh --experiment eval/numerical.yaml --partition compute
-eval/.venv/bin/uplab run eval/experiments/bplan-smt-numerical
-eval/run.sh --experiment eval/numerical.yaml --report
-
-eval/run.sh --experiment eval/oversubscription.yaml --smoke      # and so on
-```
-
-| | `numerical.yaml` | `oversubscription.yaml` |
-|---|---|---|
-| tasks | the 1310 of pyPMT's numeric-domains (`numerical-instances.yaml`) | the 1076 classical ones, with optional goals worth 2, 4, 6, ... in the order of the problem file |
-| planners | `fbi-smt` | `fbi-smt`, and `symk`: SymK's k shortest plans within the budget (`symk/`) |
-| behaviour | `go`, `cb` and, in 13 domains, `fn` | `cb` and `uv` |
-| quality bounds | 1.0, 2.0 times the length of pyPMT's first plan | 0.25, 0.5, 0.75, 1.0 times that of a shortest plan for all goals |
-| k | 5, 10, 100, 1000 | 5, 10, 100, 1000 |
-| runs | 10,480 | 34,432 |
-
-Behaviour Spaces scores these runs too, and differs from the planner in two
-dimensions. Its `uv` counts a goal that held at any time and says which goals they
-were, where the planner's is the total utility at the end. Its `cb` is the plan's
-cost under the task's metric, where the planner's is the length. The planner's own
-count is `engine.behaviours` in `exports/runs.csv`.

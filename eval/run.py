@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Prepare and run the evaluation described by experiment.yaml with up-lab, or by
-numerical.yaml or oversubscription.yaml with --experiment.
+"""Prepare and run the evaluation described by experiment.yaml, or by the
+file given with --experiment, with up-lab.
 
     eval/run.sh --smoke                  # a few small tasks, on this machine
     eval/run.sh --partition compute      # everything, prepared for Slurm; prints how to submit
@@ -31,8 +31,8 @@ from up_lab.experiment import Experiment
 HERE = Path(__file__).resolve().parent
 
 # --smoke: small instances of instances.yaml, of a domain with resources and of one
-# without, and two of numerical-instances.yaml.
-SMOKE_TASKS = ['rovers/p0[1-2]', 'gripper/prob01', 'delivery/pfile1', 'rover/pfile1']
+# without.
+SMOKE_TASKS = ['rovers/p0[1-2]', 'gripper/prob01']
 SMOKE_TIME = 60
 
 INDICATORS = ['b_coverage', 'b_maxsum', 'b_maxmin', 'b_novelty']
@@ -47,7 +47,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument('--dir', type=Path, default=None,
                         help='the experiment directory (default: eval/experiments/<name>)')
     parser.add_argument('--smoke', action='store_true',
-                        help=f'a check of the whole pipeline: two or three small tasks, '
+                        help=f'a check of the whole pipeline: three small tasks, '
                              f'{SMOKE_TIME} s per run, on this machine, in its own experiment directory')
     parser.add_argument('--local', action='store_true', help='run on this machine instead of Slurm')
     parser.add_argument('--workers', type=int, default=None, help='runs at a time on this machine')

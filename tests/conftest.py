@@ -13,6 +13,6 @@ settings.load_profile(os.environ.get('HYPOTHESIS_PROFILE', 'default'))
 
 @pytest.fixture(scope='session', autouse=True)
 def _own_directory(tmp_path_factory):
-    """SymK writes files of fixed names to the current directory, which the
+    """Planners may write files of fixed names to the current directory, which the
     processes of ``pytest -n`` would share."""
     os.chdir(tmp_path_factory.mktemp('cwd'))
