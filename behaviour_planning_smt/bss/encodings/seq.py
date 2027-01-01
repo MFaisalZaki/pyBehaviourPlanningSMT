@@ -1,5 +1,5 @@
 
-from copy import deepcopy, copy
+from copy import copy
 from collections import defaultdict
 
 import z3
@@ -7,13 +7,11 @@ import z3
 from unified_planning.model.metrics import Oversubscription
 from unified_planning.plans import SequentialPlan
 from unified_planning.plans import ActionInstance
-from unified_planning.engines.results import CompilerResult
 
 from pypmt.encoders.basic import EncoderSequential, EncoderForall
-from pypmt.encoders.utilities import str_repr
 
 from behaviour_planning_smt.bss.encodings.utilities import flattern_expression
-from behaviour_planning_smt.bss.encodings.common    import validate, actions_that_uses_resource, disable_actions_at_t, enabled_actions_vars, get_actions_vars, extend, convert, get_all_action_vars
+from behaviour_planning_smt.bss.encodings.common    import validate, actions_that_uses_resource, disable_actions_at_t, get_actions_vars, get_all_action_vars
 
 # append some extra functions to the EncoderSequential.
 def encode_n(self, **kwargs):
@@ -40,9 +38,7 @@ def encode_n(self, **kwargs):
     """
     formula_length = kwargs.get('formula_length', None)
     assert formula_length is not None, 'formula_length is required to encode the formula.'
-    disable_after_goal_state_actions = kwargs.get('disable_after_goal_state_actions', False)
     horizon_planning = kwargs.get('horizon_planning', False)
-    skip_actions = kwargs.get('skip_actions', False)
 
     self.task_is_oversubscription_planning = self.task.kind.has_oversubscription()
 
@@ -50,16 +46,9 @@ def encode_n(self, **kwargs):
     self.assertions = []
     self.goal_predicates_vars = defaultdict(dict)
 
-    flatten_args = lambda expr: [expr] if not (z3.is_and(expr) or z3.is_or(expr)) else [arg for child in expr.children() for arg in flatten_args(child)]
     for t in range(0, formula_length):
         formula = self.encode(t)
-        nested_and = all([z3.is_and(p) for p in formula['goal'].children()])
-        nested_or  = all([z3.is_or(p) for p in formula['goal'].children()])
-        _fn = z3.And if nested_and else z3.Or
         # strip the extra And if available in formula['goal']
-        # This is a bug we need to fix this. 
-        # self.goal_states.append(_fn(flattern_expression(formula['goal'])) if (nested_and or nested_or) else formula['goal'])
-        # self.goal_states.append(formula['goal'] if not 'And(' in str(formula['goal'].arg(0)) else formula['goal'].arg(0))
         _gstate = flattern_expression(formula['goal'])
         if len(_gstate.children()) > 0: self.goal_states.append(_gstate)
         if t == 0: self.assertions.append(formula['initial'])
@@ -97,14 +86,12 @@ def encode_n(self, **kwargs):
         t_minus_1_actions_vars = copy(t_actions_vars)
 
     # add the extection sematics.
-    if not skip_actions:
-        for t in range(0, len(self)-1):
-            actions = list(map(lambda x: x[t], self.up_actions_to_z3.values()))
-            self.assertions.append(z3.PbLe([(var, 1) for var in actions], 1))
+    for t in range(0, len(self)-1):
+        actions = list(map(lambda x: x[t], self.up_actions_to_z3.values()))
+        self.assertions.append(z3.PbLe([(var, 1) for var in actions], 1))
 
     # disable the actions in the last step of the formula.
     last_step_actions = list(map(lambda x: x[len(self)-1], self.up_actions_to_z3.values()))
-    #self.assertions.append(z3.PbEq([(var, 1) for var in last_step_actions], 0, ctx=self.ctx))
     if len(last_step_actions) > 0:
         self.assertions.append(z3.Not(z3.Or(last_step_actions), ctx=self.ctx))
 
@@ -127,21 +114,17 @@ def encode_n(self, **kwargs):
 
         # locate the first goal state step.
         for idx, goal_state in enumerate(self.goal_states):
-            # if len(goal_state.children()) == 0: continue # skip empty goal states.
             pre_goal_states = [goal_state] if idx == 0 else [goal_state, z3.Not(z3.Or(self.goal_states[:idx]), ctx=self.ctx)]
             self.assertions.append(z3.And(pre_goal_states) == (self.horizon_var == z3.IntVal(idx+1, ctx=self.ctx)))
 
     # we need to check this, since in the case of appending plans, 
     # we could get plans that undo goal states to add more actions.
-    if not disable_after_goal_state_actions:
-        # force no actions to be taken after the first goal state.
-        for t, goal_state in enumerate(self.goal_states):
-            after_goal_state_actions = []
-            for t2 in range(t+1, len(self)):
-                after_goal_state_actions.extend(self.get_actions_vars(t2))
-            #self.assertions.append(goal_state == z3.PbEq([(var, 1) for var in after_goal_state_actions], 0, ctx=self.ctx))
-            # if len(goal_state.children()) == 0: continue # skip empty goal states.
-            self.assertions.append(goal_state == z3.Not(z3.Or(after_goal_state_actions), ctx=self.ctx))
+    # force no actions to be taken after the first goal state.
+    for t, goal_state in enumerate(self.goal_states):
+        after_goal_state_actions = []
+        for t2 in range(t+1, len(self)):
+            after_goal_state_actions.extend(self.get_actions_vars(t2))
+        self.assertions.append(goal_state == z3.Not(z3.Or(after_goal_state_actions), ctx=self.ctx))
 
     return self.assertions
 
@@ -163,52 +146,28 @@ def extract_plan(self, model, horizon):
     setattr(plan, 'z3_actions_vars', selected_actions_vars)
     setattr(plan, 'isvalid', None)
     setattr(plan, 'validation_fail_reason', None)
-    setattr(plan, 'task', self.task)
-    setattr(plan, 'cost_value', None)
     setattr(plan, 'plan', plan)
-    setattr(plan, '_plan_str', None)
     return plan
 
 def encode_execution_semantics(self):
     return [z3.PbLe([(var, 1) for var in list(map(lambda x: x[0], self.up_actions_to_z3.values()))], 1)]
 
 
-setattr(SequentialPlan, 'validate', validate)
-setattr(SequentialPlan, '__len__', lambda self: len(self.plan.actions))
+# What extract_plan returns also goes to pyPMT, which validates and measures it.
+SequentialPlan.validate = validate
+SequentialPlan.__len__  = lambda self: len(self.plan.actions)
 
-# Update the encoder apis.
-# Store all goal states.
-setattr(EncoderSequential, 'goal_states', [])
-setattr(EncoderSequential, 'goal_predicates_vars', defaultdict(dict))
-# Store all assertions.
-setattr(EncoderSequential, 'assertions', [])
-setattr(EncoderSequential, 'encode_n', encode_n)
-setattr(EncoderSequential, 'enabled_actions_vars', enabled_actions_vars)
-setattr(EncoderSequential, 'get_actions_vars', get_actions_vars)
-setattr(EncoderSequential, 'disable_actions_at_t', disable_actions_at_t)
-setattr(EncoderSequential, 'extend', extend)
-setattr(EncoderSequential, 'convert', convert)
-setattr(EncoderSequential, 'extract_plan', extract_plan)
-setattr(EncoderSequential, 'encode_execution_semantics', encode_execution_semantics)
-setattr(EncoderSequential, 'get_all_action_vars', get_all_action_vars)
-setattr(EncoderSequential, 'horizon_var', None)
-setattr(EncoderSequential, 'actions_that_uses_resource', actions_that_uses_resource)
-setattr(EncoderSequential, 'task_is_oversubscription_planning', False)
+EncoderSequential.encode_n                   = encode_n
+EncoderSequential.extract_plan               = extract_plan
+EncoderSequential.encode_execution_semantics = encode_execution_semantics
+EncoderSequential.get_actions_vars           = get_actions_vars
+EncoderSequential.get_all_action_vars        = get_all_action_vars
+EncoderSequential.disable_actions_at_t       = disable_actions_at_t
+EncoderSequential.actions_that_uses_resource = actions_that_uses_resource
 
-
-setattr(EncoderForall, 'goal_states', [])
-setattr(EncoderForall, 'goal_predicates_vars', defaultdict(dict))
-# Store all assertions.
-setattr(EncoderForall, 'assertions', [])
-setattr(EncoderForall, 'encode_n', encode_n)
-setattr(EncoderForall, 'enabled_actions_vars', enabled_actions_vars)
-setattr(EncoderForall, 'get_actions_vars', get_actions_vars)
-setattr(EncoderForall, 'disable_actions_at_t', disable_actions_at_t)
-setattr(EncoderForall, 'extend', extend)
-setattr(EncoderForall, 'convert', convert)
-setattr(EncoderForall, 'extract_plan', extract_plan)
-setattr(EncoderForall, 'encode_execution_semantics', encode_execution_semantics)
-setattr(EncoderForall, 'get_all_action_vars', get_all_action_vars)
-setattr(EncoderForall, 'horizon_var', None)
-setattr(EncoderForall, 'actions_that_uses_resource', actions_that_uses_resource)
-setattr(EncoderForall, 'task_is_oversubscription_planning', False)
+# plan_length has pyPMT's planner find the first plan of a numeric task with
+# EncoderForall. These make it take one action per step, so that the plan is a
+# shortest one and its length can be the reference of the quality bound.
+EncoderForall.extract_plan                      = extract_plan
+EncoderForall.encode_execution_semantics        = encode_execution_semantics
+EncoderForall.task_is_oversubscription_planning = False

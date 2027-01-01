@@ -1,8 +1,6 @@
 import z3
 import re
-import time 
-import up_symk
-import up_pypmt
+import up_pypmt  # noqa: F401, registers SMTPlanner with Unified Planning
 import unified_planning.engines.results as UPResults
 
 from unified_planning.plans import ActionInstance
@@ -15,22 +13,13 @@ from pypmt.compilers.delete_then_set_remover import DeleteThenSetRemover
 from pypmt.apis import initialize_fluents
 
 from itertools import chain
-from behaviour_planning_smt.bss.encodings.seq import EncoderSequential, EncoderForall
-from behaviour_planning_smt.bss.encodings.r2e import EncoderRelaxed2Exists
-from behaviour_planning_smt.bss.encodings.qfuf import EncoderSequentialQFUF
+from behaviour_planning_smt.bss.encodings.seq import EncoderSequential
 
 from behaviour_planning_smt.bss.features.goal_predicate_ordering import GoalPredicatesOrderingSMT
 from behaviour_planning_smt.bss.features.cost_bound_makespan_optimal import MakespanOptimalCostSMT
 from behaviour_planning_smt.bss.features.resources import ResourceCountSMT
 from behaviour_planning_smt.bss.features.utility_value import UtilityValueSMT
 from behaviour_planning_smt.bss.features.functions import FunctionsSMT
-
-encoder_map = {
-    'seq':    EncoderSequential,
-    'forall': EncoderForall,
-    'r2e':    EncoderRelaxed2Exists,
-    'qfuf':   EncoderSequentialQFUF
-}
 
 features_map = {
     'go': GoalPredicatesOrderingSMT,
@@ -142,8 +131,7 @@ class BehaviourSpaceSMT:
         self.features       = {feat_name: features_map[feat_name](self.compiled_task.problem, addinfo) for feat_name, addinfo in self.__update_addinfo__(f[:])}
         self.solver         = self.__create_smt_solver__(self.formula)
 
-        self.log      = []
-        self.sat_time = []
+        self.log = []
 
     def __encode_formula__(self, n, horizon_planning_mode):
         is_numeric_checker  = [self.task.kind.has_fluents_in_numeric_assignments()]
@@ -161,7 +149,7 @@ class BehaviourSpaceSMT:
         with Compiler(names=list(map(lambda e: e[0], compilation_list)), compilation_kinds=list(map(lambda e: e[1], compilation_list))) as compiler:
             self.compiled_task = compiler.compile(self.task)
 
-        self.encoder = encoder_map['seq'](self.compiled_task.problem)
+        self.encoder = EncoderSequential(self.compiled_task.problem)
         # The names of the objects each grounded action was instantiated with.
         self.encoder.action_objects = {
             action.name: {str(arg) for arg in self.compiled_task.map_back_action_instance(ActionInstance(action)).actual_parameters}
@@ -170,9 +158,7 @@ class BehaviourSpaceSMT:
 
         args = {
             'formula_length': n, 
-            'disable_after_goal_state_actions': False,
-            'horizon_planning': horizon_planning_mode,
-            'skip_actions' : False
+            'horizon_planning': horizon_planning_mode
         }
 
         formula = self.encoder.encode_n(**args)
@@ -200,8 +186,7 @@ class BehaviourSpaceSMT:
     
     def check(self, assumption=[], timeout=None, memorylimit=None):
         if timeout is not None: self.solver.set('timeout', timeout)
-        if memorylimit is not None and not isinstance(self.solver, z3.Optimize): self.solver.set('max_memory', memorylimit)
-        start_time = time.time()
+        if memorylimit is not None: self.solver.set('max_memory', memorylimit)
         is_formula_satisfiable = None
         try:
             self.last_answer = self.solver.check(assumption)
@@ -211,10 +196,6 @@ class BehaviourSpaceSMT:
             self.last_answer = z3.unknown
             self.log.append(f'An error occured while checking the satisfiability of the formula: {e}')
         finally:
-            end_time = time.time()
-            time_taken = round(end_time - start_time, 2)
-            # self.sat_time.append(f'{is_formula_satisfiable}, {time_taken}, {self.compute_behaviour_count()}')
-            # assert is_formula_satisfiable is not None, 'The satisfiability of the formula is not determined.'
             if not is_formula_satisfiable: return None
             model = self.solver.model()
             # extract the plan
@@ -228,8 +209,3 @@ class BehaviourSpaceSMT:
             setattr(lifted_plan, 'behaviour_str', re.sub(r' {2,}', '  ', str(lifted_plan.behaviour_expr)).replace('\n', ''))
             setattr(lifted_plan, 'z3_actions_vars', plan.z3_actions_vars)
             return lifted_plan if len(lifted_plan.actions) > 0 else None
-
-    def reset(self):
-        self.solver = self.__create_smt_solver__()
-        self.log.append('The solver has been reset.')
-        
